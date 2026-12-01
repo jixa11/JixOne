@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JixOne · جیکس‌وان</title>
+<meta name="description" content="پلیر موسیقی اندروید برای YouTube Music — رایگان، بدون تبلیغ، با ۱۲ تم ایرانی. A free, ad-free Android player for the YouTube Music catalog.">
+<meta property="og:title" content="JixOne · جیکس‌وان">
+<meta property="og:description" content="پلیر موسیقی اندروید — رایگان، بدون تبلیغ، با ۱۲ تم ایرانی و گوش‌دادن گروهی.">
+<meta property="og:image" content="https://raw.githubusercontent.com/jixa11/JixOne/main/docs/poster.png">
+<meta name="theme-color" content="#0b0816">
+<link rel="icon" href="screenshots/app-icon.png">
+<style>
+  :root { --bg:#0b0816; --fg:#fff; --mut:rgba(255,255,255,.68); --card:rgba(255,255,255,.06); --line:rgba(255,255,255,.12);
+    --a1:#ff7a45; --a2:#ff2d87; --a3:#7c5cff; }
+  * { box-sizing:border-box; margin:0; }
+  html { scroll-behavior:smooth; }
+  body { background:var(--bg); color:var(--fg); line-height:1.8; overflow-x:hidden;
+    font-family:Vazirmatn,"Segoe UI",Roboto,Tahoma,sans-serif; }
+  body::before, body::after { content:""; position:fixed; width:70vmax; height:70vmax; border-radius:50%; filter:blur(100px); opacity:.35; z-index:-1; }
+  body::before { background:var(--a2); top:-40vmax; right:-30vmax; }
+  body::after { background:var(--a3); bottom:-45vmax; left:-35vmax; }
+  a { color:inherit; }
+  .wrap { width:min(1040px,100% - 32px); margin-inline:auto; }
+  header { display:flex; justify-content:space-between; align-items:center; padding:18px 0; }
+  .brand { display:flex; align-items:center; gap:10px; font-weight:900; font-size:22px; direction:ltr; text-decoration:none; }
+  .brand img { width:40px; height:40px; border-radius:12px; }
+  .lang { background:var(--card); border:1px solid var(--line); color:var(--fg); padding:6px 14px; border-radius:999px; cursor:pointer; font:inherit; font-size:14px; }
+  .hero { display:grid; grid-template-columns:1.1fr .9fr; gap:32px; align-items:center; padding:36px 0 56px; }
+  h1 { font-size:clamp(30px,5vw,52px); line-height:1.25; font-weight:900; }
+  h1 em { font-style:normal; background:linear-gradient(90deg,var(--a1),var(--a2),var(--a3)); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .lead { color:var(--mut); font-size:18px; margin:16px 0 26px; max-width:34em; }
+  .btns { display:flex; flex-wrap:wrap; gap:12px; }
+  .btn { display:inline-block; text-decoration:none; padding:13px 24px; border-radius:16px; font-weight:800; border:1px solid var(--line); background:var(--card); }
+  .btn.pri { border:0; background:linear-gradient(90deg,var(--a1),var(--a2),var(--a3)); }
+  .note { color:var(--mut); font-size:14px; margin-top:14px; }
+  .phones { display:flex; gap:14px; justify-content:center; }
+  .phones img { width:44%; max-width:210px; border-radius:22px; border:1px solid var(--line); box-shadow:0 20px 60px rgba(0,0,0,.5); }
+  .phones img:nth-child(2) { margin-top:34px; }
+  h2 { font-size:28px; margin:0 0 20px; }
+  section { padding:28px 0; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:14px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:22px; padding:20px; }
+  .card b { display:block; font-size:18px; margin-bottom:4px; }
+  .card span { color:var(--mut); font-size:15px; }
+  .shots { display:flex; gap:14px; overflow-x:auto; padding-bottom:12px; scroll-snap-type:x mandatory; }
+  .shots img { height:420px; border-radius:20px; border:1px solid var(--line); scroll-snap-align:start; }
+  .themes { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:14px; }
+  .themes img { width:100%; border-radius:18px; border:1px solid var(--line); display:block; }
+  .steps { padding-inline-start:22px; color:var(--mut); }
+  .steps li { margin-bottom:6px; }
+  .donate { text-align:center; padding:32px 20px; }
+  .donate[hidden] { display:none; }
+  footer { color:var(--mut); font-size:14px; text-align:center; padding:36px 0 48px; border-top:1px solid var(--line); margin-top:32px; }
+  footer a { text-decoration:underline; }
+  html:not(.en) [lang-en] { display:none !important; }
+  html.en [lang-fa] { display:none !important; }
+  @media (max-width:760px) { .hero { grid-template-columns:1fr; } .shots img { height:340px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <a class="brand" href="#top"><img src="screenshots/app-icon.png" alt="">JixOne</a>
+    <button class="lang" id="lang" type="button">English</button>
+  </header>
+
+  <main id="top">
+    <div class="hero">
+      <div>
+        <h1 lang-fa>پلیر موسیقی اندروید،<br><em>رایگان و بدون تبلیغ</em></h1>
+        <h1 lang-en>An Android music player,<br><em>free and ad-free</em></h1>
+        <p class="lead" lang-fa>JixOne کاتالوگ YouTube Music را با ظاهر خودش پخش می‌کند: اکسپلورِ شخصی، دانلود برای آفلاین، متن آهنگ، ۱۲ تم و گوش‌دادن گروهی با DJ.</p>
+        <p class="lead" lang-en>JixOne plays the YouTube Music catalog with its own interface: a personal Explore, offline downloads, lyrics, twelve themes and Listen Together with DJ roles.</p>
+        <div class="btns">
+          <a class="btn pri" href="https://github.com/jixa11/JixOne/releases/latest"><span lang-fa>⬇ دانلود برای اندروید</span><span lang-en>⬇ Download for Android</span></a>
+          <a class="btn" href="https://github.com/jixa11/jixone-desktop/releases/latest"><span lang-fa>💻 نسخه دسکتاپ</span><span lang-en>💻 Desktop version</span></a>
+        </div>
+        <p class="note" lang-fa>اندروید ۸ به بالا · فایل <code>arm64-v8a</code> برای بیشتر گوشی‌هاست · ورود به حساب اختیاری است.</p>
+        <p class="note" lang-en>Android 8+ · the <code>arm64-v8a</code> file fits most phones · signing in is optional.</p>
+      </div>
+      <div class="phones">
+        <img src="screenshots/android-explore.png" alt="Explore" loading="eager">
+        <img src="screenshots/android-player.png" alt="Player" loading="eager">
+      </div>
+    </div>
+
+    <section>
+      <h2 lang-fa>چرا JixOne</h2><h2 lang-en>Why JixOne</h2>
+      <div class="grid">
+        <div class="card"><b lang-fa>اکسپلورِ خودتان</b><b lang-en>Your own Explore</b>
+          <span lang-fa>آرتیست‌هایتان را انتخاب کنید؛ قفسه‌ها بر اساس سبک، تازه‌ها و ترندها ساخته می‌شوند.</span>
+          <span lang-en>Pick your artists; shelves are built from genres, new releases and trending.</span></div>
+        <div class="card"><b lang-fa>پخش بدون دردسر</b><b lang-en>Smooth playback</b>
+          <span lang-fa>پخش در پس‌زمینه، دانلود آفلاین، صف، متن آهنگ، تایمر خواب و اکولایزر.</span>
+          <span lang-en>Background play, offline downloads, queue, lyrics, sleep timer and equalizer.</span></div>
+        <div class="card"><b lang-fa>گوش‌دادن گروهی</b><b lang-en>Listen Together</b>
+          <span lang-fa>روم بسازید، دوستانتان را دعوت کنید و هر کدام را DJ کنید.</span>
+          <span lang-en>Create a room, invite friends and make any of them the DJ.</span></div>
+        <div class="card"><b lang-fa>۱۲ تم</b><b lang-en>Twelve themes</b>
+          <span lang-fa>از Aurora تا فرش ایرانی، کاشی اصفهان و درفش کاویانی.</span>
+          <span lang-en>From Aurora to Persian Carpet, Isfahan Tile and Derafsh Kaviani.</span></div>
+        <div class="card"><b lang-fa>لینک اشتراک</b><b lang-en>Share links</b>
+          <span lang-fa>آهنگی که می‌فرستید برای دوستتان مستقیم در JixOne باز می‌شود.</span>
+          <span lang-en>A song you share opens straight in JixOne for your friend.</span></div>
+        <div class="card"><b lang-fa>ویجت و خودرو</b><b lang-en>Widget &amp; car</b>
+          <span lang-fa>ویجت صفحه‌ی اصلی با کاور آهنگ و پشتیبانی از Android Auto.</span>
+          <span lang-en>Home-screen widget with cover art and Android Auto.</span></div>
+      </div>
+    </section>
+
+    <section>
+      <h2 lang-fa>تصاویر</h2><h2 lang-en>Screenshots</h2>
+      <div class="shots">
+        <img src="screenshots/android-explore.png" alt="Explore" loading="lazy">
+        <img src="screenshots/android-player.png" alt="Player" loading="lazy">
+        <img src="screenshots/android-themes.png" alt="Themes" loading="lazy">
+        <img src="screenshots/android-library.png" alt="Library" loading="lazy">
+      </div>
+      <div class="themes" style="margin-top:14px">
+        <img src="screenshots/theme-carpet.png" alt="Persian Carpet" loading="lazy">
+        <img src="screenshots/theme-tile.png" alt="Isfahan Tile" loading="lazy">
+        <img src="screenshots/theme-derafsh.png" alt="Derafsh Kaviani" loading="lazy">
+        <img src="screenshots/theme-cyrus.png" alt="Cyrus" loading="lazy">
+      </div>
+    </section>
+
+    <section>
+      <h2 lang-fa>نصب</h2><h2 lang-en>Install</h2>
+      <ol class="steps" lang-fa>
+        <li>از صفحه‌ی <a href="https://github.com/jixa11/JixOne/releases/latest">Releases</a> فایل <code>arm64-v8a</code> را دانلود کنید.</li>
+        <li>اگر گوشی پرسید، نصب از این منبع را برای مرورگر یا مدیر فایل مجاز کنید.</li>
+        <li>فایل را باز و نصب کنید. به‌روزرسانی‌های بعدی از داخل برنامه می‌آید.</li>
+      </ol>
+      <ol class="steps" lang-en>
+        <li>Download the <code>arm64-v8a</code> file from <a href="https://github.com/jixa11/JixOne/releases/latest">Releases</a>.</li>
+        <li>If asked, allow installs from your browser or file manager.</li>
+        <li>Open the file and install. Later updates arrive inside the app.</li>
+      </ol>
+      <p class="note"><a href="https://github.com/jixa11/JixOne/blob/main/docs/GUIDE.md"><span lang-fa>راهنمای کامل و عیب‌یابی</span><span lang-en>Full guide &amp; troubleshooting</span></a></p>
+    </section>
+
+    <!-- Donate: put your link in DONATE_URL below; the section stays hidden while it is empty. -->
+    <section class="card donate" id="donate" hidden>
+      <h2 lang-fa>از JixOne حمایت کنید</h2><h2 lang-en>Support JixOne</h2>
+      <p class="lead" style="margin-inline:auto" lang-fa>JixOne رایگان و بدون تبلیغ می‌ماند. اگر دوستش دارید، می‌توانید به ادامه‌ی توسعه‌اش کمک کنید.</p>
+      <p class="lead" style="margin-inline:auto" lang-en>JixOne stays free and ad-free. If you like it, you can help keep it going.</p>
+      <a class="btn pri" id="donate-btn" href="#"><span lang-fa>💜 حمایت مالی</span><span lang-en>💜 Donate</span></a>
+    </section>
+  </main>
+
+  <footer>
+    <p lang-fa>JixOne هیچ محتوای رسانه‌ای ندارد؛ همه‌ی صدا از YouTube استریم می‌شود. این برنامه رسمی YouTube یا Google نیست. نسخه‌ی اندروید فورکی از <a href="https://github.com/Metrolist/Metrolist">Metrolist</a> است (GPL-3.0).</p>
+    <p lang-en>JixOne hosts no media; all audio streams from YouTube. It is not an official YouTube or Google app. The Android app is a fork of <a href="https://github.com/Metrolist/Metrolist">Metrolist</a> (GPL-3.0).</p>
+    <p style="margin-top:8px"><a href="https://github.com/jixa11/JixOne">GitHub</a> · <a href="https://github.com/jixa11/JixOne/issues">Issues</a> · <a href="https://github.com/jixa11/JixOne/blob/main/docs/RELEASE-NOTES.md"><span lang-fa>تغییرات</span><span lang-en>Changelog</span></a></p>
+  </footer>
+</div>
+
+<script>
+  // Put your donation page URL here (e.g. a Zarinpal page, Ko-fi, GitHub Sponsors). Empty = section hidden.
+  var DONATE_URL = "";
+
+  var root = document.documentElement, btn = document.getElementById("lang");
+  function setLang(en) {
+    root.classList.toggle("en", en);
+    root.lang = en ? "en" : "fa";
+    root.dir = en ? "ltr" : "rtl";
+    btn.textContent = en ? "فارسی" : "English";
+    try { localStorage.setItem("lang", en ? "en" : "fa"); } catch (e) {}
+  }
+  var saved = null;
+  try { saved = localStorage.getItem("lang"); } catch (e) {}
+  setLang(saved ? saved === "en" : false);
+  btn.addEventListener("click", function () { setLang(!root.classList.contains("en")); });
+
+  if (DONATE_URL) {
+    document.getElementById("donate-btn").href = DONATE_URL;
+    document.getElementById("donate").hidden = false;
+  }
+</script>
+</body>
+</html>

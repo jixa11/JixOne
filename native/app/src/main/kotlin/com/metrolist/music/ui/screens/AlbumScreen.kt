@@ -119,6 +119,7 @@ fun AlbumScreen(
 
     val playlistId by viewModel.playlistId.collectAsStateWithLifecycle()
     val albumWithSongs by viewModel.albumWithSongs.collectAsStateWithLifecycle()
+    val playCounts by viewModel.playCounts.collectAsStateWithLifecycle()
     val otherVersions by viewModel.otherVersions.collectAsStateWithLifecycle()
     val hideExplicit by rememberPreference(key = HideExplicitKey, defaultValue = false)
     val hideVideoSongs by rememberPreference(key = HideVideoSongsKey, defaultValue = false)
@@ -412,6 +413,7 @@ fun AlbumScreen(
                         isPlaying = isPlaying,
                         showInLibraryIcon = true,
                         trailingContent = {
+                            if (!inSelectMode) playCounts[song.id]?.let { com.metrolist.music.ui.jix.JixPlayCount(it) }
                             if (inSelectMode) {
                                 Checkbox(
                                     checked = song.id in selection,

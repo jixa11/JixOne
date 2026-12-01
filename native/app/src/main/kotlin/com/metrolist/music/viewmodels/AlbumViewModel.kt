@@ -35,6 +35,9 @@ constructor(
             .stateIn(viewModelScope, SharingStarted.Eagerly, null)
     var otherVersions = MutableStateFlow<List<AlbumItem>>(emptyList())
 
+    /** Play counts by song id ("1.2M plays"), from the album page; not stored. */
+    val playCounts = MutableStateFlow<Map<String, String>>(emptyMap())
+
     init {
         viewModelScope.launch {
             val album = database.album(albumId).first()
@@ -43,6 +46,7 @@ constructor(
                 .onSuccess {
                     playlistId.value = it.album.playlistId
                     otherVersions.value = it.otherVersions
+                    playCounts.value = it.songs.mapNotNull { song -> song.playCountText?.let { plays -> song.id to plays } }.toMap()
                     database.transaction {
                         if (album == null) {
                             insert(it)

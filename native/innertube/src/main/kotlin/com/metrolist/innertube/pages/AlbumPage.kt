@@ -81,7 +81,10 @@ data class AlbumPage(
                     it.musicInlineBadgeRenderer?.icon?.iconType == "MUSIC_EXPLICIT_BADGE"
                 } != null,
                 libraryAddToken = libraryTokens.addToken,
-                libraryRemoveToken = libraryTokens.removeToken
+                libraryRemoveToken = libraryTokens.removeToken,
+                playCountText = PageHelper.extractPlayCount(
+                    renderer.flexColumns.map { it.musicResponsiveListItemFlexColumnRenderer.text?.runs },
+                )
             )
         }
     }

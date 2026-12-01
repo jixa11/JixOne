@@ -38,7 +38,7 @@ data class SongItem(
     val historyRemoveToken: String? = null,
     val isEpisode: Boolean = false,
     val uploadEntityId: String? = null,
-    /** Play count as YouTube Music words it ("1.2M plays"); only artist pages carry it. */
+    /** Play count as YouTube Music words it ("1.2M plays"); artist and album (single) pages carry it. */
     val playCountText: String? = null,
 ) : YTItem() {
     val isVideoSong: Boolean

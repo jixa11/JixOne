@@ -190,4 +190,11 @@ class PageHelperTest {
         assertEquals("1.2M plays", PageHelper.extractPlayCount(columns))
         assertEquals(null, PageHelper.extractPlayCount(columns.take(3)))
     }
+
+    @Test
+    fun `album and single rows carry the play count after an empty artist column`() {
+        val columns = listOf(listOf(Run("Song", null)), null, listOf(Run("845K plays", null)))
+
+        assertEquals("845K plays", PageHelper.extractPlayCount(columns))
+    }
 }

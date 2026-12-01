@@ -140,6 +140,38 @@
       <p class="note"><a href="https://github.com/jixa11/JixOne/blob/main/docs/GUIDE.md"><span lang-fa>راهنمای کامل و عیب‌یابی</span><span lang-en>Full guide &amp; troubleshooting</span></a></p>
     </section>
 
+    <section id="platforms">
+      <h2 lang-fa>ویندوز، مک، لینوکس و iPhone</h2><h2 lang-en>Windows, macOS, Linux and iPhone</h2>
+      <div class="grid">
+        <div class="card">
+          <b lang-fa>💻 نسخه‌ی دسکتاپ (پیشنهادی)</b><b lang-en>💻 Desktop app (recommended)</b>
+          <span lang-fa>JixOne Desktop برای ویندوز، مک و لینوکس. بدون سرور و بدون نصب چیز اضافه؛ نصب کنید و پخش کنید.</span>
+          <span lang-en>JixOne Desktop for Windows, macOS and Linux. No server and nothing extra to set up: install and play.</span>
+          <p style="margin-top:14px"><a class="btn pri" href="https://github.com/jixa11/jixone-desktop/releases/latest"><span lang-fa>⬇ دانلود JixOne Desktop</span><span lang-en>⬇ Download JixOne Desktop</span></a></p>
+          <p class="note"><a href="https://github.com/jixa11/jixone-desktop"><span lang-fa>صفحه‌ی پروژه در GitHub</span><span lang-en>Project page on GitHub</span></a></p>
+        </div>
+        <div class="card">
+          <b lang-fa>🌐 نسخه‌ی وب (برای iPhone و هر مرورگر)</b><b lang-en>🌐 Web version (for iPhone and any browser)</b>
+          <span lang-fa>مرورگرِ گوشی نمی‌تواند مستقیم از YouTube درخواست بفرستد (مرورگرها اجازه نمی‌دهند)، و برای iPhone هم به‌خاطر محدودیت‌های اپل نسخه‌ی نیتیو ممکن نیست. برای همین نسخه‌ی وب باید به یک «سرور» وصل باشد: یک برنامه‌ی کوچک که روی کامپیوتر خودتان (یا یک سرور) اجرا می‌شود، با YouTube حرف می‌زند و صدا را برای گوشی می‌فرستد.</span>
+          <span lang-en>A phone browser can't call YouTube directly (browsers block it), and Apple's restrictions rule out a native iPhone app. So the web version has to connect to a small "server": a program running on your own PC (or a server) that talks to YouTube and relays the audio to your phone.</span>
+          <ol class="steps" style="margin-top:12px" lang-fa>
+            <li>روی یک کامپیوتر، پروژه را از <a href="https://github.com/jixa11/JixOne">GitHub</a> بگیرید و با <code>npm install</code> و سپس <code>npm run dev</code> اجرا کنید.</li>
+            <li>گوشی و کامپیوتر به یک Wi-Fi وصل باشند؛ آدرس کامپیوتر (پورت ۳۰۰۰) را در مرورگر گوشی باز کنید.</li>
+            <li>در تنظیمات برنامه، کوکی <code>music.youtube.com</code> را وارد کنید (YouTube بدون ورود، درخواست‌ها را رد می‌کند).</li>
+            <li>در iPhone می‌توانید با «Add to Home Screen» آن را مثل اپ نصب کنید.</li>
+          </ol>
+          <ol class="steps" style="margin-top:12px" lang-en>
+            <li>On a computer, get the project from <a href="https://github.com/jixa11/JixOne">GitHub</a> and run <code>npm install</code>, then <code>npm run dev</code>.</li>
+            <li>Keep the phone and the computer on the same Wi-Fi; open the computer's address (port 3000) in the phone's browser.</li>
+            <li>In the app's settings, paste your <code>music.youtube.com</code> cookie (YouTube rejects anonymous requests).</li>
+            <li>On iPhone, use "Add to Home Screen" to install it like an app.</li>
+          </ol>
+          <p class="note" lang-fa>این نسخه فنی‌تر است و نسخه‌ی قدیمی‌تر پروژه محسوب می‌شود. اگر اندروید یا دسکتاپ دارید، همان‌ها را استفاده کنید.</p>
+          <p class="note" lang-en>This version is more technical and is the project's older build. If you have Android or a desktop, use those instead.</p>
+        </div>
+      </div>
+    </section>
+
     <!-- Donate: put your link in DONATE_URL below; the section stays hidden while it is empty. -->
     <section class="card donate" id="donate" hidden>
       <h2 lang-fa>از JixOne حمایت کنید</h2><h2 lang-en>Support JixOne</h2>

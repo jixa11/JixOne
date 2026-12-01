@@ -1,3 +1,12 @@
+## 🎧 JixOne 1.0.3 — n1.0.3
+
+- **نقش DJ در گوش‌دادن گروهی:** میزبان روی هر نفر می‌زند و «DJ کردن» را انتخاب می‌کند. آهنگی که DJ از منوی آهنگ با «پیشنهاد به میزبان» می‌فرستد بدون تأیید پخش می‌شود. میزبان انتخاب می‌کند که آهنگ DJ **همین الان** پخش شود (آهنگ فعلی قطع می‌شود) یا **بعد از آهنگ فعلی**. می‌شود چند نفر را با هم DJ کرد.
+- **لینک اشتراک که JixOne را باز می‌کند:** اشتراک آهنگ، آلبوم، پلی‌لیست یا آرتیست حالا لینک JixOne می‌دهد. اگر JixOne نصب باشد مستقیم همان آهنگ را باز می‌کند؛ اگر نه، صفحه‌ای با دکمه‌ی دانلود و لینک YouTube Music نشان می‌دهد.
+
+**English:** Listen Together DJ role: the host can make guests DJs; a DJ's suggestions play without approval, either right away or after the current song (host's choice). Shared songs, albums, playlists and artists now use a JixOne link that opens the app when installed, or offers the download and the YouTube Music link.
+
+---
+
 ## 🎧 JixOne 1.0.2 — n1.0.2
 
 - **آرتیست‌های انتخابی دیگر پاک نمی‌شوند:** همگام‌سازی حساب یوتیوب، آرتیست‌هایی را که در شروع انتخاب کرده بودید حذف می‌کرد. حالا دست نمی‌خورند، و آن‌هایی که قبلاً حذف شده بودند یک بار برمی‌گردند.

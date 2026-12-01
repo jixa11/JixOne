@@ -5,6 +5,8 @@
 
 package com.metrolist.music
 
+import com.metrolist.music.utils.JixLinks
+
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.text.font.FontWeight
@@ -1795,7 +1797,7 @@ class MainActivity : FragmentActivity() {
         intent: Intent,
         navController: NavHostController,
     ) {
-        val uri = intent.data ?: intent.extras?.getString(Intent.EXTRA_TEXT)?.toUri() ?: return
+        val uri = JixLinks.toYouTube(intent.data ?: intent.extras?.getString(Intent.EXTRA_TEXT)?.toUri() ?: return)
         intent.data = null
         intent.removeExtra(Intent.EXTRA_TEXT)
         val coroutineScope = lifecycle.coroutineScope

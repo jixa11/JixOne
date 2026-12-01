@@ -153,6 +153,9 @@ class ListenTogetherManager
         val events = client.events
         val blockedUsernames = client.blockedUsernames
         val pendingSuggestions = client.pendingSuggestions
+        val djUserIds = client.djUserIds
+
+        fun toggleDj(userId: String) = client.toggleDj(userId)
 
         val isInRoom: Boolean get() = client.isInRoom
         val isHost: Boolean get() = client.isHost
@@ -514,6 +517,18 @@ class ListenTogetherManager
                             actionType == PlaybackActions.QUEUE_CLEAR
                     if (!isHost || isQueueOp) {
                         handlePlaybackSync(event.action)
+                    }
+                    // A DJ's "play now" pick was just queued next: skip to it so the room follows.
+                    val djTrackId = event.action.trackInfoOrNull?.id
+                    if (isHost && actionType == PlaybackActions.QUEUE_ADD && djTrackId != null && client.consumePlayNow(djTrackId)) {
+                        enqueueQueueMutation(queueSyncGeneration) {
+                            val connection = playerConnection ?: return@enqueueQueueMutation
+                            val player = connection.player
+                            val next = player.currentMediaItemIndex + 1
+                            if (next < player.mediaItemCount && player.getMediaItemAt(next).mediaId == djTrackId) {
+                                connection.seekToNext()
+                            }
+                        }
                     }
                 }
 

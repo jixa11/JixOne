@@ -27,6 +27,7 @@ import com.google.protobuf.MessageLite
 import com.metrolist.music.R
 import com.metrolist.music.constants.ListenTogetherAutoApprovalKey
 import com.metrolist.music.constants.ListenTogetherAutoApproveSuggestionsKey
+import com.metrolist.music.constants.ListenTogetherDjPlayNowKey
 import com.metrolist.music.constants.ListenTogetherIsHostKey
 import com.metrolist.music.constants.ListenTogetherRoomCodeKey
 import com.metrolist.music.constants.ListenTogetherServerUrlKey
@@ -284,6 +285,20 @@ class ListenTogetherClient
         // Suggestions: pending items visible to host
         private val _pendingSuggestions = MutableStateFlow<List<SuggestionReceivedPayload>>(emptyList())
         val pendingSuggestions: StateFlow<List<SuggestionReceivedPayload>> = _pendingSuggestions.asStateFlow()
+
+        // JixOne DJ role: guests the host lets play songs. The server only lets the
+        // host control playback, so a DJ's pick arrives as a suggestion that the
+        // host's app approves on its own, then plays now or after the current song.
+        private val _djUserIds = MutableStateFlow<Set<String>>(emptySet())
+        val djUserIds: StateFlow<Set<String>> = _djUserIds.asStateFlow()
+        private val playNowTrackIds = mutableSetOf<String>()
+
+        fun toggleDj(userId: String) {
+            _djUserIds.value = if (userId in _djUserIds.value) _djUserIds.value - userId else _djUserIds.value + userId
+        }
+
+        /** True once for a DJ pick that should cut the current song. */
+        fun consumePlayNow(trackId: String): Boolean = synchronized(playNowTrackIds) { playNowTrackIds.remove(trackId) }
 
         // Blocked usernames (internal list for privacy)
         private val _blockedUsernames = MutableStateFlow<Set<String>>(emptySet())
@@ -796,6 +811,7 @@ class ListenTogetherClient
             pendingAction = null
             _roomState.value = null
             _role.value = RoomRole.NONE
+            _djUserIds.value = emptySet()
             _userId.value = null
             _pendingJoinRequests.value = emptyList()
             _bufferingUsers.value = emptyList()
@@ -1090,6 +1106,7 @@ class ListenTogetherClient
                     storedUsername = null
                     _roomState.value = null
                     _role.value = RoomRole.NONE
+                    _djUserIds.value = emptySet()
                     clearPersistedSession()
 
                     emitEvent(ListenTogetherEvent.ConnectionError(t.message ?: "Unknown error"))
@@ -1260,6 +1277,7 @@ class ListenTogetherClient
                         sessionToken = null
                         _roomState.value = null
                         _role.value = RoomRole.NONE
+                        _djUserIds.value = emptySet()
                         lastPlaybackRevision.set(0L)
                         evaluateBackgroundDisconnectPolicy("kicked")
                         emitEvent(ListenTogetherEvent.Kicked(payload.reason))
@@ -1421,7 +1439,13 @@ class ListenTogetherClient
                             // Check if auto-approval of suggestions is enabled
                             val autoApproveSuggestionsEnabled = context.dataStore.get(ListenTogetherAutoApproveSuggestionsKey, false)
 
-                            if (autoApproveSuggestionsEnabled) {
+                            if (payload.fromUserId in _djUserIds.value) {
+                                if (context.dataStore.get(ListenTogetherDjPlayNowKey, true)) {
+                                    synchronized(playNowTrackIds) { playNowTrackIds += payload.trackInfo.id }
+                                }
+                                log(LogLevel.INFO, "DJ pick", "${payload.fromUsername}: ${payload.trackInfo.title}")
+                                approveSuggestion(payload.suggestionId)
+                            } else if (autoApproveSuggestionsEnabled) {
                                 // Automatically approve the suggestion
                                 log(LogLevel.INFO, "Auto-approving suggestion", "${payload.fromUsername}: ${payload.trackInfo.title}")
                                 approveSuggestion(payload.suggestionId)
@@ -1472,6 +1496,7 @@ class ListenTogetherClient
                                 // Clear stale room state immediately - server no longer recognizes the session
                                 _roomState.value = null
                                 _role.value = RoomRole.NONE
+                                _djUserIds.value = emptySet()
                                 _pendingJoinRequests.value = emptyList()
                                 _bufferingUsers.value = emptyList()
 
@@ -1683,6 +1708,7 @@ class ListenTogetherClient
             pendingAction = null
             _roomState.value = null
             _role.value = RoomRole.NONE
+            _djUserIds.value = emptySet()
             _userId.value = null
             _pendingJoinRequests.value = emptyList()
             _bufferingUsers.value = emptyList()

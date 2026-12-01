@@ -101,6 +101,8 @@ import com.metrolist.music.ui.component.DefaultDialog
 import com.metrolist.music.ui.component.IconButton
 import com.metrolist.music.ui.utils.backToMain
 import com.metrolist.music.utils.rememberPreference
+import com.metrolist.music.constants.ListenTogetherDjPlayNowKey
+import androidx.compose.material3.FilterChip
 import kotlinx.coroutines.launch
 import androidx.compose.material3.IconButton as MaterialIconButton
 
@@ -125,6 +127,8 @@ fun ListenTogetherScreen(
     val userId by listenTogetherManager.userId.collectAsStateWithLifecycle()
     val pendingJoinRequests by listenTogetherManager.pendingJoinRequests.collectAsStateWithLifecycle()
     val pendingSuggestions by listenTogetherManager.pendingSuggestions.collectAsStateWithLifecycle()
+    val djUserIds by listenTogetherManager.djUserIds.collectAsStateWithLifecycle()
+    var djPlayNow by rememberPreference(ListenTogetherDjPlayNowKey, true)
 
     val (listenTogetherInTopBar) = rememberPreference(ListenTogetherInTopBarKey, defaultValue = true)
     val shouldShowTopBar = showTopBar || listenTogetherInTopBar
@@ -189,6 +193,12 @@ fun ListenTogetherScreen(
     if (selectedUserForMenu != null && selectedUsername != null) {
         UserActionDialog(
             username = selectedUsername ?: "",
+            isDj = selectedUserForMenu in djUserIds,
+            onToggleDj = {
+                selectedUserForMenu?.let(listenTogetherManager::toggleDj)
+                selectedUserForMenu = null
+                selectedUsername = null
+            },
             onKick = {
                 selectedUserForMenu?.let {
                     listenTogetherManager.kickUser(it, "Removed by host")
@@ -296,6 +306,9 @@ fun ListenTogetherScreen(
                         users = connectedUsers,
                         isHost = isHost,
                         currentUserId = currentUserIdValue,
+                        djUserIds = djUserIds,
+                        djPlayNow = djPlayNow,
+                        onDjPlayNowChange = { djPlayNow = it },
                         onUserClick = { clickedUserId, username ->
                             if (isHost && clickedUserId != currentUserIdValue) {
                                 selectedUserForMenu = clickedUserId
@@ -753,6 +766,9 @@ private fun ConnectedUsersSection(
     users: List<UserInfo>,
     isHost: Boolean,
     currentUserId: String,
+    djUserIds: Set<String>,
+    djPlayNow: Boolean,
+    onDjPlayNowChange: (Boolean) -> Unit,
     onUserClick: (String, String) -> Unit,
 ) {
     Card(
@@ -786,9 +802,43 @@ private fun ConnectedUsersSection(
                         user = user,
                         isCurrentUser = user.userId == currentUserId,
                         isClickable = isHost && user.userId != currentUserId,
+                        isDj = user.userId in djUserIds,
                         onClick = { onUserClick(user.userId, user.username) },
                     )
                 }
+            }
+
+            if (isHost && djUserIds.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(16.dp))
+                Text(
+                    text = stringResource(R.string.jix_dj_mode),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(
+                        selected = djPlayNow,
+                        onClick = { onDjPlayNowChange(true) },
+                        label = { Text(stringResource(R.string.jix_dj_play_now)) },
+                    )
+                    FilterChip(
+                        selected = !djPlayNow,
+                        onClick = { onDjPlayNowChange(false) },
+                        label = { Text(stringResource(R.string.jix_dj_after_current)) },
+                    )
+                }
+                Text(
+                    text = stringResource(R.string.jix_dj_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else if (isHost && users.size > 1) {
+                Spacer(modifier = Modifier.height(12.dp))
+                Text(
+                    text = stringResource(R.string.jix_dj_tap_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
     }
@@ -799,6 +849,7 @@ private fun UserAvatar(
     user: UserInfo,
     isCurrentUser: Boolean,
     isClickable: Boolean,
+    isDj: Boolean = false,
     onClick: () -> Unit,
 ) {
     Column(
@@ -879,7 +930,14 @@ private fun UserAvatar(
             textAlign = TextAlign.Center,
         )
 
-        if (user.isHost) {
+        if (isDj && !user.isHost) {
+            Text(
+                text = stringResource(R.string.jix_dj_label),
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.tertiary,
+            )
+        } else if (user.isHost) {
             Text(
                 text = stringResource(R.string.host_label),
                 style = MaterialTheme.typography.labelSmall,
@@ -1323,6 +1381,8 @@ private fun SettingsLinkCard(onClick: () -> Unit) {
 @Composable
 private fun UserActionDialog(
     username: String,
+    isDj: Boolean,
+    onToggleDj: () -> Unit,
     onKick: () -> Unit,
     onPermanentKick: () -> Unit,
     onTransferOwnership: () -> Unit,
@@ -1359,6 +1419,42 @@ private fun UserActionDialog(
         Column(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            // DJ role: their picks play without the host approving each one
+            Surface(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .clickable(onClick = onToggleDj),
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.tertiaryContainer,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(16.dp),
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.music_note),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                        modifier = Modifier.size(24.dp),
+                    )
+                    Spacer(modifier = Modifier.width(16.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(if (isDj) R.string.jix_dj_remove else R.string.jix_dj_make),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onTertiaryContainer,
+                        )
+                        Text(
+                            text = stringResource(R.string.jix_dj_make_desc),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+
             // Kick button
             Surface(
                 modifier =

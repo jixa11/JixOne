@@ -5,6 +5,8 @@
 
 package com.metrolist.music.ui.menu
 
+import com.metrolist.music.utils.JixLinks
+
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.content.res.Configuration
@@ -339,7 +341,7 @@ fun YouTubeSongMenu(
                             val intent = Intent().apply {
                                 action = Intent.ACTION_SEND
                                 type = "text/plain"
-                                putExtra(Intent.EXTRA_TEXT, song.shareLink)
+                                putExtra(Intent.EXTRA_TEXT, JixLinks.share(song.shareLink))
                             }
                             context.startActivity(Intent.createChooser(intent, null))
                             onDismiss()

@@ -259,4 +259,13 @@
     <string name="jix_token_howto">۱. در کامپیوتر، سایت music.youtube.com را در کروم باز کنید و وارد حساب شوید.\n۲. کلید F12 را بزنید، تب Network را باز کنید و صفحه را دوباره بارگذاری کنید.\n۳. روی یکی از درخواست‌های music.youtube.com بزنید، در بخش Request Headers مقدار «cookie» را کامل کپی کنید.\n۴. آن را به گوشی بفرستید، اینجا «ورود با توکن» را بزنید، متن را جای‌گذاری و تأیید کنید.\nاین متن را به کسی ندهید: هر کس آن را داشته باشد می‌تواند وارد حساب شما شود.</string>
     <string name="jix_new_from_your_artists">تازه‌های آرتیست‌های تو</string>
     <string name="jix_trending_now">ترندهای الان</string>
+    <string name="jix_dj_label">DJ</string>
+    <string name="jix_dj_make">DJ کردن</string>
+    <string name="jix_dj_remove">برداشتن از DJ</string>
+    <string name="jix_dj_make_desc">آهنگ‌هایی که انتخاب می‌کند بدون تأیید تو پخش می‌شود</string>
+    <string name="jix_dj_mode">وقتی DJ آهنگ انتخاب می‌کند</string>
+    <string name="jix_dj_play_now">همین الان پخش شود</string>
+    <string name="jix_dj_after_current">بعد از آهنگ فعلی</string>
+    <string name="jix_dj_hint">DJها از منوی هر آهنگ با «پیشنهاد به میزبان» آهنگ انتخاب می‌کنند.</string>
+    <string name="jix_dj_tap_hint">روی هر نفر بزن تا DJ شود.</string>
 </resources>

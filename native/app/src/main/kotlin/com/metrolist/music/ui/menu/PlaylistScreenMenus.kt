@@ -5,6 +5,8 @@
 
 package com.metrolist.music.ui.menu
 
+import com.metrolist.music.utils.JixLinks
+
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -201,7 +203,7 @@ fun LocalPlaylistMenu(
                         val sendIntent: Intent =
                             Intent().apply {
                                 action = Intent.ACTION_SEND
-                                putExtra(Intent.EXTRA_TEXT, shareText)
+                                putExtra(Intent.EXTRA_TEXT, JixLinks.share(shareText))
                                 type = "text/plain"
                             }
                         val shareIntent = Intent.createChooser(sendIntent, null)

@@ -5,6 +5,8 @@
 
 package com.metrolist.music.ui.menu
 
+import com.metrolist.music.utils.JixLinks
+
 import android.content.Intent
 import android.content.res.Configuration
 import android.widget.Toast
@@ -438,7 +440,7 @@ fun PlaylistMenu(
                                         type = "text/plain"
                                         putExtra(
                                             Intent.EXTRA_TEXT,
-                                            "https://music.youtube.com/playlist?list=${dbPlaylist?.playlist?.browseId}",
+                                            JixLinks.share("https://music.youtube.com/playlist?list=${dbPlaylist?.playlist?.browseId}"),
                                         )
                                     }
                                 context.startActivity(Intent.createChooser(intent, null))
@@ -696,7 +698,7 @@ fun PlaylistMenu(
                                             Intent().apply {
                                                 action = Intent.ACTION_SEND
                                                 type = "text/plain"
-                                                putExtra(Intent.EXTRA_TEXT, shareLink)
+                                                putExtra(Intent.EXTRA_TEXT, JixLinks.share(shareLink))
                                             }
                                         context.startActivity(Intent.createChooser(intent, null))
                                         onDismiss()

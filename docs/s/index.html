@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JixOne</title>
+<meta property="og:title" content="Listen on JixOne">
+<meta property="og:description" content="Open this in JixOne — a free, ad-free music player. توی JixOne باز کن و گوش بده.">
+<meta property="og:image" content="https://raw.githubusercontent.com/jixa11/JixOne/main/docs/screenshots/app-icon.png">
+<meta name="theme-color" content="#120e1c">
+<style>
+  :root { --a1: #ff7a45; --a2: #ff2d87; --a3: #7c5cff; }
+  * { box-sizing: border-box; margin: 0; }
+  body { min-height: 100vh; display: grid; place-items: center; padding: 24px 16px; background: #0b0816; color: #fff;
+    font-family: Vazirmatn, "Segoe UI", Roboto, Tahoma, sans-serif; overflow-x: hidden; }
+  body::before, body::after { content: ""; position: fixed; width: 70vmax; height: 70vmax; border-radius: 50%; filter: blur(90px); opacity: .45; z-index: -1; }
+  body::before { background: var(--a2); top: -35vmax; right: -25vmax; }
+  body::after { background: var(--a3); bottom: -40vmax; left: -30vmax; }
+  .card { width: min(420px, 100%); text-align: center; padding: 28px 22px; border-radius: 28px; background: rgba(255,255,255,.06);
+    border: 1px solid rgba(255,255,255,.12); backdrop-filter: blur(18px); }
+  .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 900; font-size: 22px; direction: ltr; }
+  .brand img { width: 40px; height: 40px; border-radius: 12px; }
+  .art { width: 220px; max-width: 70%; aspect-ratio: 1; margin: 22px auto 14px; border-radius: 22px; background: linear-gradient(135deg, var(--a1), var(--a2) 55%, var(--a3));
+    background-size: cover; background-position: center; box-shadow: 0 24px 60px rgba(0,0,0,.5); }
+  h1 { font-size: 20px; line-height: 1.5; min-height: 30px; }
+  p { color: rgba(255,255,255,.72); font-size: 14px; line-height: 1.8; margin-top: 6px; }
+  .btn { display: block; margin-top: 12px; padding: 15px; border-radius: 16px; font-weight: 800; font-size: 16px; text-decoration: none; color: #fff; }
+  .primary { background: linear-gradient(90deg, var(--a1), var(--a2)); box-shadow: 0 12px 30px rgba(255,45,135,.35); }
+  .ghost { background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.16); }
+  .small { display: inline-block; margin-top: 16px; color: rgba(255,255,255,.6); font-size: 13px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main class="card">
+  <div class="brand"><img src="../screenshots/app-icon.png" alt="">JixOne</div>
+  <div class="art" id="art"></div>
+  <h1 id="title">داره JixOne باز می‌شه…</h1>
+  <p id="hint">اگه خودش باز نشد، دکمه‌ی زیر رو بزن.</p>
+  <a class="btn primary" id="open" href="#">باز کردن در JixOne</a>
+  <a class="btn ghost" href="https://github.com/jixa11/JixOne/releases/latest">دانلود JixOne برای اندروید</a>
+  <a class="btn ghost" href="https://github.com/jixa11/JixOne-desktop/releases/latest">نسخه‌ی ویندوز، مک و لینوکس</a>
+  <a class="small" id="yt" href="#">یا همین رو توی YouTube Music باز کن</a>
+</main>
+<script>
+  // ?v=<video> | ?list=<playlist> | ?b=<album browse id> | ?c=<channel>
+  const q = new URLSearchParams(location.search);
+  const routes = { v: (id) => 'watch?v=' + id, list: (id) => 'playlist?list=' + id, b: (id) => 'browse/' + id, c: (id) => 'channel/' + id };
+  const key = Object.keys(routes).find((k) => q.get(k));
+  const id = key ? encodeURIComponent(q.get(key)) : '';
+  const yt = key ? 'https://music.youtube.com/' + routes[key](id) : 'https://music.youtube.com/';
+  const app = 'jixone://open?' + (key ? key + '=' + id : '');
+  const android = /android/i.test(navigator.userAgent);
+  const fallback = location.href.split('#')[0].replace(/[?&]noapp=1/, '') + (location.search ? '&' : '?') + 'noapp=1';
+  const intent = 'intent://open?' + (key ? key + '=' + id : '') + '#Intent;scheme=jixone;package=com.jixone.native;S.browser_fallback_url=' + encodeURIComponent(fallback) + ';end';
+
+  document.getElementById('yt').href = yt;
+  const open = document.getElementById('open');
+  open.href = android ? intent : app;
+
+  if (key === 'v') {
+    const art = document.getElementById('art'); art.style.backgroundSize = 'auto 134%'; art.style.backgroundImage = 'url(https://i.ytimg.com/vi/' + id + '/hqdefault.jpg)';
+    fetch('https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent('https://www.youtube.com/watch?v=' + q.get('v')))
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => { if (j && j.title) { document.getElementById('title').textContent = j.title; document.title = j.title + ' · JixOne'; } })
+      .catch(() => {});
+  }
+
+  if (!android || q.get('noapp')) {
+    // No app to hand over to (desktop, iPhone) or the app is not installed.
+    document.getElementById('title').textContent = q.get('noapp') ? 'JixOne روی این گوشی نصب نیست' : (key === 'v' ? 'این آهنگ رو با JixOne گوش بده' : 'اینو با JixOne گوش بده');
+    document.getElementById('hint').textContent = 'JixOne رایگان و بدون تبلیغه. نصبش کن و دوباره همین لینک رو باز کن.';
+    if (!android) open.hidden = true;
+  } else {
+    location.href = intent;
+  }
+</script>
+</body>
+</html>

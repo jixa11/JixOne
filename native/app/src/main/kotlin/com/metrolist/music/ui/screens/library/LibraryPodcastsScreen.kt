@@ -5,6 +5,8 @@
 
 package com.metrolist.music.ui.screens.library
 
+import com.metrolist.music.utils.JixLinks
+
 import android.content.Intent
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -686,7 +688,7 @@ private fun PodcastEpisodePlaylistMenu(
                             Intent().apply {
                                 action = Intent.ACTION_SEND
                                 type = "text/plain"
-                                putExtra(Intent.EXTRA_TEXT, shareUrl)
+                                putExtra(Intent.EXTRA_TEXT, JixLinks.share(shareUrl))
                             }
                         context.startActivity(Intent.createChooser(intent, null))
                         onDismiss()

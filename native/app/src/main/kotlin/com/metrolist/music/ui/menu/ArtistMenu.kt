@@ -5,6 +5,8 @@
 
 package com.metrolist.music.ui.menu
 
+import com.metrolist.music.utils.JixLinks
+
 import android.content.Intent
 import android.content.res.Configuration
 import androidx.compose.foundation.layout.PaddingValues
@@ -206,7 +208,7 @@ fun ArtistMenu(
                                         type = "text/plain"
                                         putExtra(
                                             Intent.EXTRA_TEXT,
-                                            "https://music.youtube.com/channel/${artist.id}"
+                                            JixLinks.share("https://music.youtube.com/channel/${artist.id}")
                                         )
                                     }
                                     context.startActivity(Intent.createChooser(intent, null))

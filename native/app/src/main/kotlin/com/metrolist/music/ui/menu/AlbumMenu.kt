@@ -5,6 +5,8 @@
 
 package com.metrolist.music.ui.menu
 
+import com.metrolist.music.utils.JixLinks
+
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.content.res.Configuration
@@ -366,7 +368,7 @@ fun AlbumMenu(
                                     Intent().apply {
                                         action = Intent.ACTION_SEND
                                         type = "text/plain"
-                                        putExtra(Intent.EXTRA_TEXT, "https://music.youtube.com/playlist?list=${album.album.playlistId}")
+                                        putExtra(Intent.EXTRA_TEXT, JixLinks.share("https://music.youtube.com/playlist?list=${album.album.playlistId}"))
                                     }
                                 context.startActivity(Intent.createChooser(intent, null))
                             },

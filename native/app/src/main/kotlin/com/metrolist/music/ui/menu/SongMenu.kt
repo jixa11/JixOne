@@ -5,6 +5,8 @@
 
 package com.metrolist.music.ui.menu
 
+import com.metrolist.music.utils.JixLinks
+
 import android.content.Intent
 import android.content.res.Configuration
 import android.widget.Toast
@@ -552,7 +554,7 @@ fun SongMenu(
                                     Intent().apply {
                                         action = Intent.ACTION_SEND
                                         type = "text/plain"
-                                        putExtra(Intent.EXTRA_TEXT, "https://music.youtube.com/watch?v=${song.id}")
+                                        putExtra(Intent.EXTRA_TEXT, JixLinks.share("https://music.youtube.com/watch?v=${song.id}"))
                                     }
                                 context.startActivity(Intent.createChooser(intent, null))
                             },

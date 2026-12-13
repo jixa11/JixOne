@@ -29,6 +29,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -91,6 +93,23 @@ fun SettingsScreen(
         JixOneSettingsHeader()
 
         Spacer(modifier = Modifier.height(8.dp))
+
+        // JixOne: connect without filter, first so nobody has to look for it.
+        val unblockState by com.metrolist.music.unblock.Unblocker.state.collectAsState()
+        Material3SettingsGroup(
+            title = stringResource(R.string.jix_unblock_title),
+            accent = Color(0xFF10B981),
+            items = listOf(
+                Material3SettingsItem(
+                    icon = painterResource(R.drawable.wifi_proxy),
+                    title = { Text(stringResource(R.string.jix_unblock_title)) },
+                    description = { Text(unblockStatusText(unblockState)) },
+                    onClick = { navController.navigate("settings/unblock") }
+                )
+            )
+        )
+
+        Spacer(modifier = Modifier.height(16.dp))
 
         // User Interface Section
         Material3SettingsGroup(
@@ -274,7 +293,7 @@ fun SettingsScreen(
                         onClick = { navController.navigate("settings/about") }
                     )
                 )
-                if (BuildConfig.UPDATER_AVAILABLE && latestVersionName != BuildConfig.BASE_VERSION_NAME) {
+                if (BuildConfig.UPDATER_AVAILABLE && Updater.isUpdateAvailable(BuildConfig.BASE_VERSION_NAME, latestVersionName)) {
                     val releaseInfo = Updater.getCachedLatestRelease()
                     val downloadUrl = releaseInfo?.let { Updater.getDownloadUrlForCurrentVariant(it) }
 
@@ -295,14 +314,14 @@ fun SettingsScreen(
                                     )
                                 },
                                 showBadge = true,
-                                onClick = { uriHandler.openUri(downloadUrl) }
+                                onClick = { com.metrolist.music.utils.UpdateInstaller.start(context, downloadUrl) }
                             )
                         )
                     }
                 }
             }
         )
-    if (BuildConfig.UPDATER_AVAILABLE && latestVersionName != BuildConfig.BASE_VERSION_NAME) {
+    if (BuildConfig.UPDATER_AVAILABLE && Updater.isUpdateAvailable(BuildConfig.BASE_VERSION_NAME, latestVersionName)) {
             Spacer(modifier = Modifier.height(16.dp))
             ReleaseNotesCard()
         }

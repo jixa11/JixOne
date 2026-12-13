@@ -30,6 +30,11 @@ on:
         description: 'Publish as a release: version without the leading n (e.g. 6.2.0). Empty = build only.'
         required: false
         default: ''
+      test_build:
+        description: 'Private test build: attach the APKs to a draft release (not public, ignored by the in-app updater).'
+        type: boolean
+        required: false
+        default: false
       keep_only_releases:
         description: 'After publishing: delete every other release and its tag, keeping only these tags (comma-separated, e.g. n1.0.0,n1.0.1). Empty = delete nothing.'
         required: false
@@ -188,6 +193,17 @@ jobs:
             native/out/JixOne-*.apk
             native/out/JixOne-*.apk.sha256
             native/out/JixOne-*-apk.zip
+
+      - name: Private test build (draft release)
+        if: env.RELEASE_TAG == '' && inputs.test_build
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: test-${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          name: JixOne test build ${{ github.run_number }}
+          draft: true
+          files: |
+            native/out/JixOne-*.apk
 
       # Opt-in cleanup for a manual release run. Runs only after the new
       # release is published, and never deletes a tag listed to keep.

@@ -1,5 +1,8 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import java.util.Properties
+import java.net.URI
+import java.security.MessageDigest
+import java.util.zip.ZipInputStream
 
 val localProperties = Properties()
 val localPropertiesFile = rootProject.file("local.properties")
@@ -52,6 +55,61 @@ androidComponents {
         }
     }
 }
+
+// JixOne "connect without filter": the Xray core (the same build Derafsh
+// ships, github.com/patterniha/Xray-core, MPL-2.0) is downloaded at build
+// time, checked against pinned SHA-256s and packaged as lib/<abi>/libxray.so.
+val xrayVersion = "v26.10.22"
+val xrayBinaries =
+    mapOf(
+        "arm64-v8a" to ("Xray-android-arm64-v8a.zip" to "06707f14642255b223ef10560a011190d4bd95b6d02dfd5c183f9c022c70a1c0"),
+        "armeabi-v7a" to ("Xray-linux-arm32-v7a.zip" to "b424c44d5a181d7e7cc73d57a34d79933e4aafca5e271b5a2168579fa192daaf"),
+    )
+val xrayJniDir = layout.buildDirectory.dir("generated/xray/jniLibs")
+val derafshAssetsDir = layout.buildDirectory.dir("generated/derafsh/assets")
+
+val fetchXray =
+    tasks.register("fetchXray") {
+        val outDir = xrayJniDir
+        val version = xrayVersion
+        val binaries = xrayBinaries
+        outputs.dir(outDir)
+        inputs.property("version", version)
+        doLast {
+            binaries.forEach { (abi, spec) ->
+                val (zipName, sha) = spec
+                val target = outDir.get().file("$abi/libxray.so").asFile
+                if (target.exists()) return@forEach
+                val bytes = URI("https://github.com/patterniha/Xray-core/releases/download/$version/$zipName").toURL().readBytes()
+                val digest = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+                check(digest == sha) { "$zipName failed its SHA-256 check" }
+                ZipInputStream(bytes.inputStream()).use { zip ->
+                    generateSequence { zip.nextEntry }.first { it.name == "xray" }
+                    target.parentFile.mkdirs()
+                    target.outputStream().use { zip.copyTo(it) }
+                }
+            }
+        }
+    }
+
+// A snapshot of the free Derafsh server list (github.com/Mehinator/Derafsh,
+// MIT), for a first start where the list cannot be downloaded.
+val fetchDerafshList =
+    tasks.register("fetchDerafshList") {
+        val outDir = derafshAssetsDir
+        outputs.dir(outDir)
+        outputs.upToDateWhen { false }
+        doLast {
+            val target = outDir.get().file("derafsh_servers.txt").asFile
+            runCatching {
+                val text = URI("https://raw.githubusercontent.com/Mehinator/Derafsh/main/derafsh_servers.txt").toURL().readText()
+                if (text.contains("://")) {
+                    target.parentFile.mkdirs()
+                    target.writeText(text)
+                }
+            }.onFailure { println("Derafsh list not downloaded: ${it.message}") }
+        }
+    }
 
 android {
     namespace = "com.metrolist.music"
@@ -231,11 +289,17 @@ android {
         generateLocaleConfig = true
     }
 
+    sourceSets["main"].jniLibs.directories.add(xrayJniDir.get().asFile.path)
+    sourceSets["main"].assets.directories.add(derafshAssetsDir.get().asFile.path)
+
     packaging {
         jniLibs {
-            useLegacyPackaging = false
+            // Extracted on install: the Xray core (libxray.so) is executed
+            // as a program, which only works from the native library folder.
+            useLegacyPackaging = true
             keepDebugSymbols +=
                 listOf(
+                    "**/libxray.so",
                     "**/libandroidx.graphics.path.so",
                     "**/libdatastore_shared_counter.so",
                 )
@@ -270,7 +334,7 @@ val cleanLegacyProtoSources = tasks.register<Delete>("cleanLegacyProtoSources") 
 }
 
 tasks.named("preBuild") {
-    dependsOn(cleanLegacyProtoSources)
+    dependsOn(cleanLegacyProtoSources, fetchXray, fetchDerafshList)
 }
 
 ksp {

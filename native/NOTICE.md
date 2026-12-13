@@ -29,3 +29,14 @@ edits are kept small and localised on purpose.
 The in-app icons are from [Phosphor Icons](https://phosphoricons.com)
 (`@phosphor-icons/core` 2.1.1), MIT License, Copyright (c) 2023 Phosphor Icons,
 converted to Android vector drawables.
+
+## Connect without filter
+
+- **Derafsh** — https://github.com/Mehinator/Derafsh (MIT License, © Mehinator).
+  JixOne uses Derafsh's free, regularly tested server list, and its share-link
+  to Xray config conversion was ported to Kotlin
+  (`app/src/main/kotlin/com/metrolist/music/unblock/XrayConfig.kt`).
+- **Xray-core** — https://github.com/XTLS/Xray-core (Mozilla Public License 2.0),
+  the build published at https://github.com/patterniha/Xray-core (the same one
+  Derafsh ships). The unmodified binary is downloaded at build time, checked
+  against a pinned SHA-256 and packaged as `lib/<abi>/libxray.so`.

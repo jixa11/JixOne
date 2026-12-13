@@ -6,6 +6,7 @@
 package com.metrolist.music.ui.screens
 
 import androidx.compose.foundation.clickable
+import androidx.compose.runtime.collectAsState
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -505,6 +506,29 @@ fun HomeScreen(
                             color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+                // JixOne: while the no-filter connection is being set up (or
+                // failed), say so — otherwise an empty Explore looks broken.
+                item(key = "unblock_banner") {
+                    val unblock by com.metrolist.music.unblock.Unblocker.state.collectAsState()
+                    val busy = unblock is com.metrolist.music.unblock.Unblocker.State.Searching ||
+                        unblock is com.metrolist.music.unblock.Unblocker.State.Checking
+                    val failed = unblock is com.metrolist.music.unblock.Unblocker.State.Failed
+                    AnimatedVisibility(visible = busy || failed) {
+                        Text(
+                            text = if (failed) stringResource(R.string.jix_unblock_failed_banner) else stringResource(R.string.jix_unblock_banner),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 6.dp)
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .background(MaterialTheme.colorScheme.secondaryContainer)
+                                    .clickable { navController.navigate("settings/unblock") }
+                                    .padding(horizontal = 16.dp, vertical = 12.dp),
                         )
                     }
                 }

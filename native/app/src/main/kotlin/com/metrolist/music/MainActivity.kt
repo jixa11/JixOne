@@ -72,6 +72,8 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Button
+import androidx.compose.runtime.collectAsState
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -337,6 +339,12 @@ class MainActivity : FragmentActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        // Back from the "install unknown apps" switch: continue the update.
+        com.metrolist.music.utils.UpdateInstaller.onResume(this)
+    }
+
     override fun onStart() {
         super.onStart()
         // Request notification permission on Android 13+
@@ -542,7 +550,7 @@ class MainActivity : FragmentActivity() {
                     }
 
                     if (update != null && notificationsEnabled) {
-                        val intent = Intent(Intent.ACTION_VIEW, update.downloadUrl.toUri())
+                        val intent = Intent(this@MainActivity, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
                         val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                         val pending = PendingIntent.getActivity(this@MainActivity, 1001, intent, flags)
                         val notificationText = update.release.versionName
@@ -1232,7 +1240,7 @@ class MainActivity : FragmentActivity() {
                                                 // One menu button for everything that is
                                                 // not a tab: a glass disc with a menu icon.
                                                 BadgedBox(badge = {
-                                                    if (latestVersionName != BuildConfig.BASE_VERSION_NAME) {
+                                                    if (Updater.isUpdateAvailable(BuildConfig.BASE_VERSION_NAME, latestVersionName)) {
                                                         Badge()
                                                     }
                                                 }) {
@@ -1670,6 +1678,37 @@ class MainActivity : FragmentActivity() {
                         }
                     }
 
+                    com.metrolist.music.ui.component.UpdateProgressDialog()
+
+                    // Not signed in and playback failed: YouTube often refuses
+                    // anonymous playback. Say so in one line and offer the
+                    // Google login right there (once per app session).
+                    LocalPlayerConnection.current?.let { connection ->
+                        val playbackError by connection.error.collectAsState()
+                        val cookie by rememberPreference(com.metrolist.music.constants.InnerTubeCookieKey, "")
+                        var loginPromptShown by rememberSaveable { mutableStateOf(false) }
+                        if (playbackError != null && cookie.isBlank() && !loginPromptShown) {
+                            AlertDialog(
+                                onDismissRequest = { loginPromptShown = true },
+                                icon = { Icon(painterResource(R.drawable.jix_users), contentDescription = null) },
+                                title = { Text(stringResource(R.string.jix_login_needed_title)) },
+                                text = { Text(stringResource(R.string.jix_login_needed)) },
+                                confirmButton = {
+                                    Button(
+                                        onClick = {
+                                            loginPromptShown = true
+                                            playerBottomSheetState.collapseSoft()
+                                            navController.navigate("login")
+                                        },
+                                    ) { Text(stringResource(R.string.jix_login_with_gmail)) }
+                                },
+                                dismissButton = {
+                                    TextButton(onClick = { loginPromptShown = true }) { Text(stringResource(R.string.not_now)) }
+                                },
+                            )
+                        }
+                    }
+
                     if (!showChangelog.value) {
                         availableUpdate?.let { update ->
                             val dismissUpdate: () -> Unit = {
@@ -1712,7 +1751,7 @@ class MainActivity : FragmentActivity() {
                                     TextButton(
                                         onClick = {
                                             dismissUpdate()
-                                            startActivity(Intent(Intent.ACTION_VIEW, update.downloadUrl.toUri()))
+                                            com.metrolist.music.utils.UpdateInstaller.start(this@MainActivity, update.downloadUrl)
                                         },
                                     ) {
                                         Text(stringResource(R.string.update_action))

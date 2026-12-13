@@ -1,0 +1,360 @@
+package com.metrolist.music.unblock
+
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
+import androidx.core.content.getSystemService
+import com.metrolist.music.constants.AudioQuality
+import com.metrolist.music.utils.InnerTubeXPlayer
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withTimeoutOrNull
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import java.io.File
+import java.io.IOException
+import java.net.InetSocketAddress
+import java.net.Proxy
+import java.net.ProxySelector
+import java.net.ServerSocket
+import java.net.SocketAddress
+import java.net.URI
+import java.util.concurrent.TimeUnit
+
+/**
+ * JixOne "connect without filter": when YouTube cannot be reached directly,
+ * run the Xray core in-app on servers from the free Derafsh list
+ * (github.com/Mehinator/Derafsh) and route only JixOne's own traffic
+ * through it, via a process-wide [ProxySelector].
+ *
+ * A server is only used once it passed the same requests playback makes:
+ * a stream is resolved through it and its first bytes are downloaded.
+ * Many servers connect but are refused by YouTube; those are skipped.
+ */
+object Unblocker {
+    enum class Mode { AUTO, ON, OFF }
+
+    sealed interface State {
+        /** Not running (mode off, or not started yet). */
+        data object Off : State
+
+        /** Checking whether YouTube is reachable without help. */
+        data object Checking : State
+
+        /** YouTube works without it (no filter, or the phone's own VPN). */
+        data object Direct : State
+
+        data class Searching(val tested: Int, val total: Int) : State
+
+        data class Connected(val server: ProxyServer, val pingMs: Long) : State
+
+        /** No working server found right now. */
+        data object Failed : State
+
+        /** This build/device has no Xray core (e.g. x86). */
+        data object Unavailable : State
+    }
+
+    private val _state = MutableStateFlow<State>(State.Off)
+    val state: StateFlow<State> = _state
+
+    /** Local SOCKS port all app traffic goes through; 0 = direct. */
+    @Volatile
+    private var activePort = 0
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var job: Job? = null
+    private var xray: XrayProcess? = null
+    private var backups: List<Pair<ProxyServer, Int>> = emptyList()
+    private lateinit var appContext: Context
+    var mode: Mode = Mode.AUTO
+        private set
+
+    private const val TEST_VIDEO_ID = "dQw4w9WgXcQ"
+    private const val BATCH_SIZE = 40
+    private const val LIST_MAX_AGE_MS = 3 * 60 * 60 * 1000L
+    private val MIRRORS =
+        listOf(
+            "https://cdn.jsdelivr.net/gh/Mehinator/Derafsh@main/derafsh_servers.txt",
+            "https://fastly.jsdelivr.net/gh/Mehinator/Derafsh@main/derafsh_servers.txt",
+            "https://gcore.jsdelivr.net/gh/Mehinator/Derafsh@main/derafsh_servers.txt",
+            "https://testingcf.jsdelivr.net/gh/Mehinator/Derafsh@main/derafsh_servers.txt",
+            "https://raw.githubusercontent.com/Mehinator/Derafsh/main/derafsh_servers.txt",
+        )
+
+    private val directClient =
+        OkHttpClient.Builder()
+            .proxy(Proxy.NO_PROXY)
+            .connectTimeout(5, TimeUnit.SECONDS)
+            .callTimeout(8, TimeUnit.SECONDS)
+            .build()
+
+    private fun clientVia(port: Int, timeoutSec: Long = 8) =
+        directClient.newBuilder()
+            .proxy(Proxy(Proxy.Type.SOCKS, InetSocketAddress("127.0.0.1", port)))
+            .connectTimeout(timeoutSec, TimeUnit.SECONDS)
+            .callTimeout(timeoutSec, TimeUnit.SECONDS)
+            .build()
+
+    /** Call once from Application.onCreate. */
+    fun install(context: Context, mode: Mode) {
+        appContext = context.applicationContext
+        val fallback = ProxySelector.getDefault()
+        ProxySelector.setDefault(
+            object : ProxySelector() {
+                override fun select(uri: URI?): List<Proxy> {
+                    val port = activePort
+                    val host = uri?.host.orEmpty()
+                    return if (port > 0 && host != "127.0.0.1" && host != "localhost") {
+                        listOf(Proxy(Proxy.Type.SOCKS, InetSocketAddress("127.0.0.1", port)))
+                    } else {
+                        fallback?.select(uri) ?: listOf(Proxy.NO_PROXY)
+                    }
+                }
+
+                override fun connectFailed(uri: URI?, sa: SocketAddress?, ioe: IOException?) {
+                    fallback?.connectFailed(uri, sa, ioe)
+                }
+            },
+        )
+        setMode(mode)
+        watchNetwork()
+    }
+
+    fun setMode(newMode: Mode) {
+        mode = newMode
+        restart()
+    }
+
+    /** Finds another server (the "try another" button, or after failures). */
+    fun restart(skipCurrent: Boolean = false) {
+        val current = (_state.value as? State.Connected)?.server
+        job?.cancel()
+        job =
+            scope.launch {
+                stopCore()
+                when {
+                    mode == Mode.OFF -> _state.value = State.Off
+                    !XrayProcess.isAvailable(appContext) -> {
+                        _state.value = if (mode == Mode.AUTO && directWorks()) State.Direct else State.Unavailable
+                    }
+                    mode == Mode.AUTO && run {
+                        _state.value = State.Checking
+                        directWorks()
+                    } -> _state.value = State.Direct
+                    else -> {
+                        connect(exclude = setOfNotNull(current?.takeIf { skipCurrent }))
+                        watchHealth()
+                    }
+                }
+            }
+    }
+
+    private fun stopCore() {
+        activePort = 0
+        xray?.stop()
+        xray = null
+        backups = emptyList()
+    }
+
+    private fun directWorks(): Boolean =
+        runCatching {
+            directClient.newCall(Request.Builder().url("https://www.youtube.com/generate_204").build()).execute().use { it.code == 204 }
+        }.getOrDefault(false)
+
+    private suspend fun connect(exclude: Set<ProxyServer>) {
+        val known = loadGood()
+        val list = loadServers()
+        val candidates = (known + list).distinct().filterNot { it in exclude }
+        if (candidates.isEmpty()) {
+            _state.value = State.Failed
+            return
+        }
+        var tested = 0
+        _state.value = State.Searching(0, candidates.size)
+        for (batch in candidates.chunked(BATCH_SIZE)) {
+            if (!currentCoroutineContext().isActive) return
+            if (tryBatch(batch)) {
+                // Refresh the list through the working server for next time.
+                refreshListVia(activePort)
+                return
+            }
+            tested += batch.size
+            _state.value = State.Searching(tested, candidates.size)
+        }
+        stopCore()
+        _state.value = State.Failed
+    }
+
+    /** Starts one Xray with every server of [batch] on its own port and keeps the first that really plays. */
+    private suspend fun tryBatch(batch: List<ProxyServer>): Boolean {
+        stopCore()
+        val (config, ports) = XrayConfig.build(batch) { freePort() }
+        if (ports.isEmpty()) return false
+        val process = XrayProcess.start(appContext, config, ports.values.first()) ?: return false
+        xray = process
+
+        // 1. Does it connect at all, and how fast?
+        val gate = Semaphore(20)
+        val alive =
+            coroutineScopeAsync(ports.entries.toList()) { (server, port) ->
+                gate.withPermit {
+                    val start = System.nanoTime()
+                    val ok =
+                        runCatching {
+                            clientVia(port).newCall(Request.Builder().url("https://www.youtube.com/generate_204").build())
+                                .execute().use { it.code == 204 }
+                        }.getOrDefault(false)
+                    if (ok) Triple(server, port, (System.nanoTime() - start) / 1_000_000) else null
+                }
+            }.filterNotNull().sortedBy { it.third }
+
+        // 2. The request test: does YouTube actually let us play through it?
+        for ((index, entry) in alive.withIndex()) {
+            val (server, port, ping) = entry
+            if (playsThrough(port)) {
+                activePort = port
+                backups = alive.drop(index + 1).map { it.first to it.second }
+                saveGood(server)
+                _state.value = State.Connected(server, ping)
+                return true
+            }
+        }
+        process.stop()
+        xray = null
+        return false
+    }
+
+    private suspend fun playsThrough(port: Int): Boolean {
+        val previous = activePort
+        activePort = port
+        val ok =
+            withTimeoutOrNull(25_000) {
+                InnerTubeXPlayer.clearStreamClientFailures()
+                val cm = appContext.getSystemService<ConnectivityManager>() ?: return@withTimeoutOrNull false
+                val data =
+                    InnerTubeXPlayer.playerResponseForPlayback(
+                        videoId = TEST_VIDEO_ID,
+                        audioQuality = AudioQuality.LOW,
+                        connectivityManager = cm,
+                    ).getOrNull() ?: return@withTimeoutOrNull false
+                // The first 64 KB of the stream must arrive, with the headers playback sends.
+                val request =
+                    Request.Builder().url(data.streamUrl).apply {
+                        data.streamHeaders.forEach { (k, v) -> header(k, v) }
+                        header("Range", "bytes=0-65535")
+                    }.build()
+                runCatching {
+                    clientVia(port, 12).newCall(request).execute().use { r ->
+                        r.isSuccessful && (r.body?.bytes()?.size ?: 0) >= 32_768
+                    }
+                }.getOrDefault(false)
+            } ?: false
+        if (!ok) activePort = previous
+        return ok
+    }
+
+    /** While connected: if the server stops answering, move to a backup, else search again. */
+    private suspend fun watchHealth() {
+        var failures = 0
+        while (currentCoroutineContext().isActive && _state.value is State.Connected) {
+            delay(45_000)
+            val port = activePort.takeIf { it > 0 } ?: return
+            val ok =
+                runCatching {
+                    clientVia(port).newCall(Request.Builder().url("https://www.youtube.com/generate_204").build()).execute().use { it.code == 204 }
+                }.getOrDefault(false)
+            failures = if (ok) 0 else failures + 1
+            if (failures >= 2) {
+                failures = 0
+                val next = backups.firstOrNull { (_, p) -> playsThrough(p) }
+                if (next != null) {
+                    backups = backups.dropWhile { it != next }.drop(1)
+                    activePort = next.second
+                    saveGood(next.first)
+                    _state.value = State.Connected(next.first, 0)
+                } else {
+                    connect(exclude = emptySet())
+                }
+            }
+        }
+    }
+
+    private fun watchNetwork() {
+        val cm = appContext.getSystemService<ConnectivityManager>() ?: return
+        var first = true
+        runCatching {
+            cm.registerDefaultNetworkCallback(
+                object : ConnectivityManager.NetworkCallback() {
+                    override fun onAvailable(network: Network) {
+                        if (first) {
+                            first = false
+                            return
+                        }
+                        if (mode != Mode.OFF) scope.launch {
+                            delay(2_000)
+                            restart()
+                        }
+                    }
+                },
+            )
+        }
+    }
+
+    // ---- server list
+
+    private val dir get() = File(appContext.filesDir, "unblock").apply { mkdirs() }
+
+    private fun loadServers(): List<ProxyServer> {
+        val cache = File(dir, "servers.txt")
+        if (!cache.exists() || System.currentTimeMillis() - cache.lastModified() > LIST_MAX_AGE_MS) {
+            fetchList(directClient)?.let { cache.writeText(it) }
+        }
+        val text =
+            cache.takeIf { it.exists() }?.readText()
+                ?: runCatching { appContext.assets.open("derafsh_servers.txt").bufferedReader().readText() }.getOrNull()
+                ?: return emptyList()
+        return XrayConfig.parseList(text)
+    }
+
+    private fun refreshListVia(port: Int) {
+        val cache = File(dir, "servers.txt")
+        if (cache.exists() && System.currentTimeMillis() - cache.lastModified() < LIST_MAX_AGE_MS) return
+        scope.launch { fetchList(clientVia(port, 20))?.let { cache.writeText(it) } }
+    }
+
+    private fun fetchList(client: OkHttpClient): String? =
+        MIRRORS.firstNotNullOfOrNull { url ->
+            runCatching {
+                client.newCall(Request.Builder().url(url).build()).execute().use { r ->
+                    r.body?.string()?.takeIf { r.isSuccessful && it.contains("://") }
+                }
+            }.getOrNull()
+        }
+
+    /** Servers that worked before, newest first: they are tried first next time. */
+    private fun loadGood(): List<ProxyServer> =
+        File(dir, "good.txt").takeIf { it.exists() }?.readLines()?.filter { it.isNotBlank() }?.map(::ProxyServer).orEmpty()
+
+    private fun saveGood(server: ProxyServer) {
+        val list = (listOf(server) + loadGood()).distinct().take(10)
+        File(dir, "good.txt").writeText(list.joinToString("\n") { it.link })
+    }
+
+    private fun freePort(): Int = ServerSocket(0).use { it.localPort }
+
+    private suspend fun <T, R> coroutineScopeAsync(items: List<T>, block: suspend (T) -> R): List<R> =
+        kotlinx.coroutines.coroutineScope { items.map { async { block(it) } }.awaitAll() }
+}

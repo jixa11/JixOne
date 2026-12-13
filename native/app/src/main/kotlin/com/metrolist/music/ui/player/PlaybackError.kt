@@ -104,7 +104,7 @@ fun PlaybackError(
         when {
             isExplicitRestricted -> stringResource(R.string.error_explicit_login_recommended)
             isJobCancelled -> stringResource(R.string.error_job_cancelled)
-            isAnonymousBlock -> stringResource(R.string.error_bot_gate_hint)
+            isAnonymousBlock || (!isSignedIn && isOnline) -> stringResource(R.string.jix_login_needed)
             else -> null
         }
     val errorMessage =
@@ -235,7 +235,7 @@ fun PlaybackError(
             }
         }
 
-        if (isAnonymousBlock) {
+        if (!isSignedIn && isOnline) {
             Spacer(modifier = Modifier.height(12.dp))
             Button(
                 onClick = { navController.navigate("login") },
@@ -251,7 +251,7 @@ fun PlaybackError(
                     modifier = Modifier.size(18.dp),
                 )
                 Spacer(modifier = Modifier.width(6.dp))
-                Text(text = stringResource(R.string.login))
+                Text(text = stringResource(R.string.jix_login_with_gmail))
             }
         }
     }

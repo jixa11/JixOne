@@ -181,6 +181,17 @@ class App :
 
         YouTube.useLoginForBrowse = settings[UseLoginForBrowse] ?: true
 
+        // JixOne: connect without filter (Derafsh servers + Xray). A custom
+        // proxy from the settings takes precedence.
+        com.metrolist.music.unblock.Unblocker.install(
+            this,
+            if (settings[ProxyEnabledKey] == true) {
+                com.metrolist.music.unblock.Unblocker.Mode.OFF
+            } else {
+                settings[com.metrolist.music.constants.UnblockModeKey].toEnum(com.metrolist.music.unblock.Unblocker.Mode.AUTO)
+            },
+        )
+
         val channel =
             NotificationChannel(
                 "updates",

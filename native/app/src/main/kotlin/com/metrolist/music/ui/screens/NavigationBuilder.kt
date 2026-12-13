@@ -411,6 +411,10 @@ fun NavGraphBuilder.navigationBuilder(
         ListenTogetherSettings(navController)
     }
 
+    composable("settings/unblock") {
+        com.metrolist.music.ui.screens.settings.UnblockSettings(navController)
+    }
+
     composable("settings/updater") {
         UpdaterScreen(navController)
     }

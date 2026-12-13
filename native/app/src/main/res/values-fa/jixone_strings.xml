@@ -93,8 +93,8 @@
     <string name="charts">چارت‌ها</string>
     <string name="cached_playlist">کش شده</string>
     <string name="now_playing">در حال پخش</string>
-    <string name="seek_forward_dynamic">ثانیه به جلو</string>
-    <string name="seek_backward_dynamic">ثانیه به عقب</string>
+    <string name="seek_forward_dynamic">%1$d ثانیه جلو</string>
+    <string name="seek_backward_dynamic">%1$d ثانیه عقب</string>
     <string name="close">بستن</string>
     <string name="seek_seconds_addup_description">درصورت فعال بودن، با هر بار پرش، ۵ ثانیه به‌صورت تدریجی اضافه می‌شود</string>
     <string name="lyrics_auto_scroll">اسکرول خودکار متن‌</string>
@@ -268,4 +268,12 @@
     <string name="jix_dj_after_current">بعد از آهنگ فعلی</string>
     <string name="jix_dj_hint">DJها از منوی هر آهنگ با «پیشنهاد به میزبان» آهنگ انتخاب می‌کنند.</string>
     <string name="jix_dj_tap_hint">روی هر نفر بزن تا DJ شود.</string>
+    <string name="jix_playlists_for_you">پلی‌لیست‌های آماده برای تو</string>
+    <string name="jix_one_tap">فقط بزن و گوش بده</string>
+    <string name="jix_genre_mix">میکس %1$s</string>
+    <string name="jix_artist_radio">رادیو %1$s</string>
+    <string name="jix_artist_radio_desc">آهنگ‌های خودش و مشابه‌هاش</string>
+    <string name="jix_reconnect">اتصال دوباره</string>
+    <string name="jix_no_recognition_history">هنوز آهنگی تشخیص داده نشده</string>
+    <string name="jix_lyrics_from">متن آهنگ از %1$s</string>
 </resources>

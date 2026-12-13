@@ -151,6 +151,7 @@ import com.metrolist.music.ui.component.SpeedDialGridItem
 import com.metrolist.music.ui.component.YouTubeGridItem
 import com.metrolist.music.ui.jix.JixHeroCard
 import com.metrolist.music.ui.jix.JixMediaCard
+import com.metrolist.music.ui.jix.JixPlaylistCard
 import com.metrolist.music.ui.jix.JixSectionHeader
 import com.metrolist.music.ui.component.YouTubeListItem
 import com.metrolist.music.ui.component.shimmer.GridItemPlaceHolder
@@ -194,6 +195,9 @@ sealed class HomeSection(
         val titleRes: Int,
     ) : HomeSection("shelf_$key", 60)
 
+    /** One-tap playlists: a mix per favourite genre and a radio per picked artist. */
+    data object ForYouPlaylists : HomeSection("for_you_playlists", 118)
+
     /** One content shelf per picked artist. */
     data class FromYourArtist(
         val index: Int,
@@ -230,6 +234,7 @@ fun HomeScreen(
 
     val allYtItems by viewModel.allYtItems.collectAsStateWithLifecycle()
     val artistNewReleases by viewModel.artistNewReleases.collectAsStateWithLifecycle()
+    val artistRadios by viewModel.artistRadios.collectAsStateWithLifecycle()
     val trendingItems by viewModel.trendingItems.collectAsStateWithLifecycle()
     val podcastItems by viewModel.podcastItems.collectAsStateWithLifecycle()
 
@@ -429,12 +434,14 @@ fun HomeScreen(
             explorePage?.moodAndGenres,
             explorePage?.newReleaseAlbums,
             artistNewReleases,
+            artistRadios,
             trendingItems,
             podcastItems,
         ) {
             val list = mutableListOf<HomeSection>()
             if (!onboardingArtists.isNullOrEmpty()) list.add(HomeSection.YourArtists)
             if (artistNewReleases.isNotEmpty()) list.add(HomeSection.Shelf("new_from_artists", R.string.jix_new_from_your_artists))
+            if (!onboardingRecommendations.isNullOrEmpty() || artistRadios.isNotEmpty()) list.add(HomeSection.ForYouPlaylists)
             onboardingRecommendations?.indices?.forEach { list.add(HomeSection.FromYourArtist(it)) }
             if (!onboardingSimilarArtists.isNullOrEmpty()) list.add(HomeSection.SimilarArtists)
             if (trendingItems.isNotEmpty()) list.add(HomeSection.Shelf("trending", R.string.jix_trending_now))
@@ -650,6 +657,52 @@ fun HomeScreen(
                                         items(shelfItems, key = { "shelf_${section.key}_${it.id}" }) { item ->
                                             ytGridItem(item)
                                         }
+                                    }
+                                }
+                            }
+                        }
+
+                        HomeSection.ForYouPlaylists -> {
+                            item(key = "for_you_playlists_title") {
+                                JixSectionHeader(
+                                    eyebrow = stringResource(R.string.jix_one_tap),
+                                    title = stringResource(R.string.jix_playlists_for_you),
+                                )
+                            }
+                            item(key = "for_you_playlists_list") {
+                                LazyRow(contentPadding = PaddingValues(horizontal = 10.dp)) {
+                                    items(
+                                        onboardingRecommendations.orEmpty().filter { shelf -> shelf.items.any { it is SongItem } },
+                                        key = { "genre_mix_${it.genre}" },
+                                    ) { shelf ->
+                                        val songs = shelf.items.filterIsInstance<SongItem>()
+                                        val title = stringResource(R.string.jix_genre_mix, stringResource(jixGenreName(shelf.genre)))
+                                        JixPlaylistCard(
+                                            title = title,
+                                            subtitle = shelf.artists.take(3).joinToString(" • ") { it.artist.name },
+                                            images = songs.map { it.thumbnail },
+                                            onPlay = {
+                                                if (!isListenTogetherGuest) {
+                                                    playerConnection.playQueue(
+                                                        ListQueue(title = title, items = songs.shuffled().map { it.toMediaItem() }),
+                                                    )
+                                                }
+                                            },
+                                        )
+                                    }
+                                    items(artistRadios, key = { "artist_radio_${it.id}" }) { artist ->
+                                        JixPlaylistCard(
+                                            title = stringResource(R.string.jix_artist_radio, artist.title),
+                                            subtitle = stringResource(R.string.jix_artist_radio_desc),
+                                            images = listOf(artist.thumbnail),
+                                            onPlay = {
+                                                if (!isListenTogetherGuest) {
+                                                    (artist.radioEndpoint ?: artist.shuffleEndpoint)?.let {
+                                                        playerConnection.playQueue(YouTubeQueue(it))
+                                                    }
+                                                }
+                                            },
+                                        )
                                     }
                                 }
                             }

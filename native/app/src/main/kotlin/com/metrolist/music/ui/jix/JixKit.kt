@@ -780,3 +780,107 @@ fun JixPlayCount(text: String) {
         modifier = Modifier.padding(end = 2.dp),
     )
 }
+
+/**
+ * A big one-tap playlist card: cover art (up to four images), a dark fade
+ * for legibility, the name and a play badge. Tapping anywhere plays it.
+ */
+@Composable
+fun JixPlaylistCard(
+    title: String,
+    subtitle: String,
+    images: List<String?>,
+    onPlay: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(24.dp)
+    val covers = images.filterNotNull().distinct().take(4)
+    Box(
+        modifier =
+            modifier
+                .padding(horizontal = 6.dp, vertical = 4.dp)
+                .width(164.dp)
+                .height(208.dp)
+                .clip(shape)
+                .background(jixAccentBrush())
+                .clickable(onClick = onPlay),
+    ) {
+        when {
+            covers.size >= 4 ->
+                Column(Modifier.fillMaxSize()) {
+                    covers.chunked(2).forEach { row ->
+                        Row(Modifier.weight(1f).fillMaxWidth()) {
+                            row.forEach { url ->
+                                AsyncImage(
+                                    model = url,
+                                    contentDescription = null,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.weight(1f).fillMaxSize(),
+                                )
+                            }
+                        }
+                    }
+                }
+            covers.isNotEmpty() ->
+                AsyncImage(
+                    model = covers.first(),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+        }
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        0f to Color.Transparent,
+                        0.45f to Color.Black.copy(alpha = 0.15f),
+                        1f to Color.Black.copy(alpha = 0.85f),
+                    ),
+                ),
+        )
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier =
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(10.dp)
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(Color.White),
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.play),
+                contentDescription = null,
+                tint = Color.Black,
+                modifier = Modifier.size(22.dp),
+            )
+        }
+        Column(
+            Modifier
+                .align(Alignment.BottomStart)
+                .padding(14.dp),
+        ) {
+            Text(
+                text = title,
+                color = Color.White,
+                fontSize = 17.sp,
+                lineHeight = 20.sp,
+                fontWeight = FontWeight.Black,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (subtitle.isNotBlank()) {
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = subtitle,
+                    color = Color.White.copy(alpha = 0.8f),
+                    fontSize = 12.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}

@@ -1068,4 +1068,12 @@
     <string name="jix_dj_after_current">After the current song</string>
     <string name="jix_dj_hint">DJs pick songs from a song\'s menu with “Suggest to host”.</string>
     <string name="jix_dj_tap_hint">Tap someone to make them a DJ.</string>
+    <string name="jix_playlists_for_you">Playlists for you</string>
+    <string name="jix_one_tap">Just tap and listen</string>
+    <string name="jix_genre_mix">%1$s mix</string>
+    <string name="jix_artist_radio">%1$s radio</string>
+    <string name="jix_artist_radio_desc">Their songs and similar ones</string>
+    <string name="jix_reconnect">Reconnect</string>
+    <string name="jix_no_recognition_history">No recognition history</string>
+    <string name="jix_lyrics_from">Lyrics from %1$s</string>
 </resources>

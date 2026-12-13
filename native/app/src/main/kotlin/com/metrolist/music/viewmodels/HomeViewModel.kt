@@ -97,6 +97,9 @@ class HomeViewModel @Inject constructor(
     /** Latest albums and singles of the picked artists, newest first. */
     val artistNewReleases = MutableStateFlow<List<YTItem>>(emptyList())
 
+    /** JixOne: one-tap radio per picked artist, newest pick first. */
+    val artistRadios = MutableStateFlow<List<ArtistItem>>(emptyList())
+
     /** What is trending right now (the charts), for everyone. */
     val trendingItems = MutableStateFlow<List<YTItem>>(emptyList())
 
@@ -149,6 +152,7 @@ class HomeViewModel @Inject constructor(
         if (picked.isEmpty()) {
             onboardingArtists.value = emptyList()
             onboardingRecommendations.value = emptyList()
+            artistRadios.value = emptyList()
             onboardingSimilarArtists.value = emptyList()
             allYtItems.value = emptyList()
             return
@@ -245,6 +249,12 @@ class HomeViewModel @Inject constructor(
         if (allFailed && !onboardingRecommendations.value.isNullOrEmpty()) return
 
         onboardingRecommendations.value = shelves
+        artistRadios.value = picked.asReversed().mapNotNull { artist ->
+            val page = pages[artist.id] ?: return@mapNotNull null
+            page.artist
+                .takeIf { it.radioEndpoint != null || it.shuffleEndpoint != null }
+                ?.copy(thumbnail = page.artist.thumbnail ?: artist.thumbnailUrl)
+        }
         onboardingSimilarArtists.value = similar.values.toList().take(20)
 
         // The Explore shuffle and the mix hero draw only from the personalized shelves.

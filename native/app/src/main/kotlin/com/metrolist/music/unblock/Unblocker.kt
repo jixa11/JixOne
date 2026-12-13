@@ -111,6 +111,9 @@ object Unblocker {
     /** Call once from Application.onCreate. */
     fun install(context: Context, mode: Mode) {
         appContext = context.applicationContext
+        // Unit tests (Robolectric) share one JVM: a process-wide selector
+        // would outlive the test sandbox and break later downloads.
+        if (android.os.Build.FINGERPRINT == "robolectric") return
         val fallback = ProxySelector.getDefault()
         ProxySelector.setDefault(
             object : ProxySelector() {
@@ -120,7 +123,7 @@ object Unblocker {
                     return if (port > 0 && host != "127.0.0.1" && host != "localhost") {
                         listOf(Proxy(Proxy.Type.SOCKS, InetSocketAddress("127.0.0.1", port)))
                     } else {
-                        fallback?.select(uri) ?: listOf(Proxy.NO_PROXY)
+                        runCatching { fallback?.select(uri) }.getOrNull() ?: listOf(Proxy.NO_PROXY)
                     }
                 }
 

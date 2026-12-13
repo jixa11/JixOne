@@ -1687,7 +1687,12 @@ class MainActivity : FragmentActivity() {
                         val playbackError by connection.error.collectAsState()
                         val cookie by rememberPreference(com.metrolist.music.constants.InnerTubeCookieKey, "")
                         var loginPromptShown by rememberSaveable { mutableStateOf(false) }
-                        if (playbackError != null && cookie.isBlank() && !loginPromptShown) {
+                        val unblockState by com.metrolist.music.unblock.Unblocker.state.collectAsState()
+                        val connectionReady =
+                            unblockState is com.metrolist.music.unblock.Unblocker.State.Direct ||
+                                unblockState is com.metrolist.music.unblock.Unblocker.State.Connected ||
+                                unblockState is com.metrolist.music.unblock.Unblocker.State.Off
+                        if (playbackError != null && cookie.isBlank() && connectionReady && !loginPromptShown) {
                             AlertDialog(
                                 onDismissRequest = { loginPromptShown = true },
                                 icon = { Icon(painterResource(R.drawable.jix_users), contentDescription = null) },

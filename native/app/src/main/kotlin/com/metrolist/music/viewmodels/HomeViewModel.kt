@@ -409,6 +409,14 @@ class HomeViewModel @Inject constructor(
 
         startOnboardingWatcher()
 
+        // JixOne: the page loads before the no-filter connection is up;
+        // reload once a server is connected.
+        viewModelScope.launch(Dispatchers.IO) {
+            com.metrolist.music.unblock.Unblocker.state.collect { state ->
+                if (state is com.metrolist.music.unblock.Unblocker.State.Connected) refresh()
+            }
+        }
+
         // Prepare wrapped data in background
         viewModelScope.launch(Dispatchers.IO) {
             showWrappedCard.collect { shouldShow ->

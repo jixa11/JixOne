@@ -243,6 +243,11 @@ object Unblocker {
         val ok =
             withTimeoutOrNull(25_000) {
                 InnerTubeXPlayer.clearStreamClientFailures()
+                // First start behind the filter: the visitor id YouTube needs
+                // could not be fetched yet; get it through this server.
+                if (com.metrolist.innertube.YouTube.visitorData == null) {
+                    com.metrolist.innertube.YouTube.visitorData().getOrNull()?.let { com.metrolist.innertube.YouTube.visitorData = it }
+                }
                 val cm = appContext.getSystemService<ConnectivityManager>() ?: return@withTimeoutOrNull false
                 val data =
                     InnerTubeXPlayer.playerResponseForPlayback(

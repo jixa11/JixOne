@@ -158,7 +158,7 @@ object Unblocker {
                     }
                     mode == Mode.AUTO && run {
                         _state.value = State.Checking
-                        directWorks()
+                        directPlays()
                     } -> _state.value = State.Direct
                     else -> {
                         connect(exclude = setOfNotNull(current?.takeIf { skipCurrent }))
@@ -173,6 +173,20 @@ object Unblocker {
         xray?.stop()
         xray = null
         backups = emptyList()
+    }
+
+    /**
+     * Does music really play on the user's own connection — their own
+     * internet, or their own VPN if one is on? Same test as for a server:
+     * a real stream must download. Only if not do we connect a server; our
+     * Xray then runs on top of whatever the phone uses (the user's VPN stays
+     * connected) and carries only JixOne's traffic.
+     */
+    private suspend fun directPlays(): Boolean = directWorks() && playsThrough(0)
+
+    /** A playback error while on the user's own connection: check it again. */
+    fun onPlaybackFailed() {
+        if (mode == Mode.AUTO && _state.value is State.Direct) restart()
     }
 
     private fun directWorks(): Boolean =
@@ -270,7 +284,13 @@ object Unblocker {
                         add(0L to TEST_CHUNK - 1)
                         if (length > TEST_CHUNK * 4) add(length / 2 to length / 2 + TEST_CHUNK - 1)
                     }
-                val client = clientVia(port, 15)
+                val client =
+                    if (port == 0) {
+                        directClient.newBuilder().proxy(null).proxySelector(ProxySelector.getDefault())
+                            .connectTimeout(15, TimeUnit.SECONDS).callTimeout(15, TimeUnit.SECONDS).build()
+                    } else {
+                        clientVia(port, 15)
+                    }
                 ranges.all { (from, to) ->
                     val request =
                         Request.Builder().url(data.streamUrl).apply {

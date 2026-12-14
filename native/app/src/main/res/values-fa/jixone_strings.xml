@@ -288,11 +288,11 @@
     <string name="jix_login_needed">چون وارد حسابت نشدی، یوتیوب اجازه‌ی پخش نمی‌ده. با جیمیلت وارد شو تا این مشکل کامل حل بشه.</string>
     <string name="jix_login_with_gmail">ورود با جیمیل</string>
     <string name="jix_unblock_title">اتصال بدون فیلتر</string>
-    <string name="jix_unblock_intro">اگر یوتیوب روی اینترنتت فیلتر باشد، JixOne خودش از سرورهای رایگان وصل می‌شود — فقط برای خود JixOne، نه بقیه‌ی گوشی. نیازی به فیلترشکن نیست.</string>
+    <string name="jix_unblock_intro">اگر موزیک روی اتصالت پخش نشود، JixOne خودش از سرورهای رایگان وصل می‌شود — فقط برای خود JixOne. اگر فیلترشکن خودت روشن باشد، قطع نمی‌شود و هر دو با هم کار می‌کنند.</string>
     <string name="jix_unblock_status">وضعیت</string>
     <string name="jix_unblock_off">خاموش</string>
-    <string name="jix_unblock_checking">در حال بررسی اینترنت…</string>
-    <string name="jix_unblock_direct">لازم نیست — یوتیوب روی اینترنتت باز می‌شود</string>
+    <string name="jix_unblock_checking">در حال تست اتصالت…</string>
+    <string name="jix_unblock_direct">لازم نیست — موزیک روی اتصال خودت پخش می‌شود</string>
     <string name="jix_unblock_searching">در حال پیدا کردن سرور سالم… (%1$d از %2$d تست شد)</string>
     <string name="jix_unblock_connected">وصل است: %1$s</string>
     <string name="jix_unblock_failed">الان سرور سالمی پیدا نشد</string>
@@ -301,7 +301,7 @@
     <string name="jix_unblock_other_server">امتحان سرور دیگر</string>
     <string name="jix_unblock_mode">کی استفاده شود</string>
     <string name="jix_unblock_auto">خودکار (پیشنهادی)</string>
-    <string name="jix_unblock_auto_desc">فقط وقتی یوتیوب روی اینترنتت باز نمی‌شود</string>
+    <string name="jix_unblock_auto_desc">اول تست می‌کند موزیک روی اینترنت خودت (یا فیلترشکن خودت) پخش می‌شود یا نه؛ فقط اگر نشد وصل می‌شود</string>
     <string name="jix_unblock_on">همیشه روشن</string>
     <string name="jix_unblock_on_desc">همیشه از سرور وصل شود</string>
     <string name="jix_unblock_mode_off">خاموش</string>

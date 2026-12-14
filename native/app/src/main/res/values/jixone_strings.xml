@@ -1088,11 +1088,11 @@
     <string name="jix_login_needed">YouTube doesn\'t allow playback because you\'re not signed in. Sign in with your Gmail and this is fixed for good.</string>
     <string name="jix_login_with_gmail">Sign in with Gmail</string>
     <string name="jix_unblock_title">Connect without filter</string>
-    <string name="jix_unblock_intro">If YouTube is filtered on your internet, JixOne connects through free servers by itself — only JixOne\'s traffic, not the rest of your phone. No VPN app needed.</string>
+    <string name="jix_unblock_intro">If music does not play on your connection, JixOne connects through free servers by itself — only for JixOne. Your own VPN, if you use one, stays connected and the two work together.</string>
     <string name="jix_unblock_status">Status</string>
     <string name="jix_unblock_off">Off</string>
-    <string name="jix_unblock_checking">Checking your internet…</string>
-    <string name="jix_unblock_direct">Not needed — YouTube works on your internet</string>
+    <string name="jix_unblock_checking">Testing your connection…</string>
+    <string name="jix_unblock_direct">Not needed — music plays on your own connection</string>
     <string name="jix_unblock_searching">Finding a working server… (%1$d of %2$d tested)</string>
     <string name="jix_unblock_connected">Connected: %1$s</string>
     <string name="jix_unblock_failed">No working server right now</string>
@@ -1101,7 +1101,7 @@
     <string name="jix_unblock_other_server">Try another server</string>
     <string name="jix_unblock_mode">When to use it</string>
     <string name="jix_unblock_auto">Automatic (recommended)</string>
-    <string name="jix_unblock_auto_desc">Only when YouTube does not open on your internet</string>
+    <string name="jix_unblock_auto_desc">First tests whether music plays on your own internet (or your own VPN); connects only if it does not</string>
     <string name="jix_unblock_on">Always on</string>
     <string name="jix_unblock_on_desc">Always connect through a server</string>
     <string name="jix_unblock_mode_off">Off</string>

@@ -83,6 +83,9 @@ object Unblocker {
         private set
 
     private const val TEST_VIDEO_ID = "dQw4w9WgXcQ"
+
+    /** 256 KB per range: about 15 s of audio; both ranges within the 15 s call timeout. */
+    private const val TEST_CHUNK = 256 * 1024L
     private const val BATCH_SIZE = 40
     private const val LIST_MAX_AGE_MS = 3 * 60 * 60 * 1000L
     private val MIRRORS =
@@ -244,7 +247,7 @@ object Unblocker {
         val previous = activePort
         activePort = port
         val ok =
-            withTimeoutOrNull(25_000) {
+            withTimeoutOrNull(40_000) {
                 InnerTubeXPlayer.clearStreamClientFailures()
                 // First start behind the filter: the visitor id YouTube needs
                 // could not be fetched yet; get it through this server.
@@ -255,20 +258,31 @@ object Unblocker {
                 val data =
                     InnerTubeXPlayer.playerResponseForPlayback(
                         videoId = TEST_VIDEO_ID,
-                        audioQuality = AudioQuality.LOW,
+                        audioQuality = AudioQuality.AUTO,
                         connectivityManager = cm,
                     ).getOrNull() ?: return@withTimeoutOrNull false
-                // The first 64 KB of the stream must arrive, with the headers playback sends.
-                val request =
-                    Request.Builder().url(data.streamUrl).apply {
-                        data.streamHeaders.forEach { (k, v) -> header(k, v) }
-                        header("Range", "bytes=0-65535")
-                    }.build()
-                runCatching {
-                    clientVia(port, 12).newCall(request).execute().use { r ->
-                        r.isSuccessful && (r.body?.bytes()?.size ?: 0) >= 32_768
+                // "Connected" must mean "it plays": download real audio the
+                // way the player does — the start, then a piece from the
+                // middle (a seek) — fast enough to play without stalling.
+                val length = data.format.contentLength ?: 0L
+                val ranges =
+                    buildList {
+                        add(0L to TEST_CHUNK - 1)
+                        if (length > TEST_CHUNK * 4) add(length / 2 to length / 2 + TEST_CHUNK - 1)
                     }
-                }.getOrDefault(false)
+                val client = clientVia(port, 15)
+                ranges.all { (from, to) ->
+                    val request =
+                        Request.Builder().url(data.streamUrl).apply {
+                            data.streamHeaders.forEach { (k, v) -> header(k, v) }
+                            header("Range", "bytes=$from-$to")
+                        }.build()
+                    runCatching {
+                        client.newCall(request).execute().use { r ->
+                            r.isSuccessful && (r.body?.bytes()?.size ?: 0) >= TEST_CHUNK
+                        }
+                    }.getOrDefault(false)
+                }
             } ?: false
         if (!ok) activePort = previous
         return ok

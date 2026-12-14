@@ -313,19 +313,19 @@ fun JixMediaCard(
     isActive: Boolean,
     isPlaying: Boolean,
     modifier: Modifier = Modifier,
-    width: Dp = 156.dp,
+    width: Dp = 132.dp,
 ) {
     if (item is ArtistItem) {
         JixArtistBubble(
             name = item.title,
             imageUrl = item.thumbnail,
             modifier = modifier.padding(horizontal = 6.dp),
-            size = 112.dp,
+            size = 92.dp,
         )
         return
     }
 
-    val shape = RoundedCornerShape(24.dp)
+    val shape = RoundedCornerShape(18.dp)
     val scale by animateFloatAsState(
         targetValue = if (isActive) 1.03f else 1f,
         animationSpec = spring(),
@@ -378,8 +378,8 @@ fun JixMediaCard(
                     modifier =
                         Modifier
                             .align(Alignment.BottomEnd)
-                            .padding(10.dp)
-                            .size(38.dp)
+                            .padding(8.dp)
+                            .size(32.dp)
                             .clip(CircleShape)
                             .background(jixAccentBrush()),
                 ) {
@@ -387,15 +387,15 @@ fun JixMediaCard(
                         painter = painterResource(if (isActive && isPlaying) R.drawable.pause else R.drawable.play),
                         contentDescription = null,
                         tint = LocalJixAccent.current.ink,
-                        modifier = Modifier.size(18.dp),
+                        modifier = Modifier.size(16.dp),
                     )
                 }
             }
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(8.dp))
         Text(
             text = item.title,
-            fontSize = 14.sp,
+            fontSize = 13.sp,
             fontWeight = FontWeight.Bold,
             color = if (isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
@@ -427,82 +427,78 @@ fun JixHeroCard(
     onPlay: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val shape = RoundedCornerShape(32.dp)
+    val shape = RoundedCornerShape(24.dp)
     val ink = LocalJixAccent.current.ink
     val glow = LocalJixAccent.current.start
+    // A compact banner (one row) instead of a quarter-screen block.
     Box(
         modifier =
             modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 10.dp)
-                .shadow(elevation = 20.dp, shape = shape, ambientColor = glow, spotColor = glow)
+                .padding(horizontal = 16.dp, vertical = 8.dp)
+                .shadow(elevation = 10.dp, shape = shape, ambientColor = glow, spotColor = glow)
                 .clip(shape)
                 .background(jixAccentBrush())
                 .clickable(onClick = onPlay),
     ) {
-        // Soft light blobs give the flat gradient some depth.
         Box(
             Modifier
                 .align(Alignment.TopEnd)
-                .offset(x = 50.dp, y = (-60).dp)
-                .size(200.dp)
+                .offset(x = 40.dp, y = (-50).dp)
+                .size(130.dp)
                 .clip(CircleShape)
-                .background(Color.White.copy(alpha = 0.14f)),
+                .background(Color.White.copy(alpha = 0.12f)),
         )
-        Box(
-            Modifier
-                .align(Alignment.BottomStart)
-                .offset(x = (-40).dp, y = 60.dp)
-                .size(150.dp)
-                .clip(CircleShape)
-                .background(Color.Black.copy(alpha = 0.14f)),
-        )
-        Column(Modifier.padding(22.dp)) {
-            Text(
-                text = eyebrow.uppercase(),
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 1.4.sp,
-                color = ink.copy(alpha = 0.85f),
-            )
-            Spacer(Modifier.height(6.dp))
-            Text(
-                text = title,
-                fontSize = 30.sp,
-                lineHeight = 34.sp,
-                fontWeight = FontWeight.Black,
-                color = ink,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(Modifier.height(6.dp))
-            Text(
-                text = subtitle,
-                fontSize = 13.sp,
-                color = ink.copy(alpha = 0.88f),
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(Modifier.height(20.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Row(horizontalArrangement = Arrangement.spacedBy((-14).dp)) {
-                    artistImages.take(4).forEach { url ->
-                        AsyncImage(
-                            model = url,
-                            contentDescription = null,
-                            contentScale = ContentScale.Crop,
-                            modifier =
-                                Modifier
-                                    .size(46.dp)
-                                    .border(2.5.dp, Color.White, CircleShape)
-                                    .clip(CircleShape)
-                                    .background(Color.White.copy(alpha = 0.25f)),
-                        )
-                    }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy((-12).dp)) {
+                artistImages.take(3).forEach { url ->
+                    AsyncImage(
+                        model = url,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier =
+                            Modifier
+                                .size(38.dp)
+                                .border(2.dp, Color.White, CircleShape)
+                                .clip(CircleShape)
+                                .background(Color.White.copy(alpha = 0.25f)),
+                    )
                 }
-                Spacer(Modifier.weight(1f))
-                JixPlayButton(onClick = onPlay, size = 58.dp, onColor = true)
             }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = eyebrow.uppercase(),
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.2.sp,
+                    color = ink.copy(alpha = 0.85f),
+                    maxLines = 1,
+                )
+                Text(
+                    text = title,
+                    fontSize = 19.sp,
+                    lineHeight = 22.sp,
+                    fontWeight = FontWeight.Black,
+                    color = ink,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (subtitle.isNotBlank()) {
+                    Text(
+                        text = subtitle,
+                        fontSize = 12.sp,
+                        color = ink.copy(alpha = 0.88f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            Spacer(Modifier.width(8.dp))
+            JixPlayButton(onClick = onPlay, size = 44.dp, onColor = true)
         }
     }
 }
@@ -793,14 +789,14 @@ fun JixPlaylistCard(
     onPlay: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val shape = RoundedCornerShape(24.dp)
+    val shape = RoundedCornerShape(20.dp)
     val covers = images.filterNotNull().distinct().take(4)
     Box(
         modifier =
             modifier
                 .padding(horizontal = 6.dp, vertical = 4.dp)
-                .width(164.dp)
-                .height(208.dp)
+                .width(140.dp)
+                .height(172.dp)
                 .clip(shape)
                 .background(jixAccentBrush())
                 .clickable(onClick = onPlay),
@@ -845,8 +841,8 @@ fun JixPlaylistCard(
             modifier =
                 Modifier
                     .align(Alignment.TopEnd)
-                    .padding(10.dp)
-                    .size(40.dp)
+                    .padding(8.dp)
+                    .size(34.dp)
                     .clip(CircleShape)
                     .background(Color.White),
         ) {
@@ -854,19 +850,19 @@ fun JixPlaylistCard(
                 painter = painterResource(R.drawable.play),
                 contentDescription = null,
                 tint = Color.Black,
-                modifier = Modifier.size(22.dp),
+                modifier = Modifier.size(18.dp),
             )
         }
         Column(
             Modifier
                 .align(Alignment.BottomStart)
-                .padding(14.dp),
+                .padding(12.dp),
         ) {
             Text(
                 text = title,
                 color = Color.White,
-                fontSize = 17.sp,
-                lineHeight = 20.sp,
+                fontSize = 15.sp,
+                lineHeight = 18.sp,
                 fontWeight = FontWeight.Black,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,

@@ -1,9 +1,13 @@
-## 🎧 JixOne 1.0.5 — n1.0.5
+## 🎧 JixOne 1.1.0 — n1.1.0
 
-- **فارسی کامل:** اگر زبان گوشی فارسی باشد، کل برنامه فارسی است (حدود ۶۷۰ متن که تا حالا انگلیسی مانده بود ترجمه شد: تنظیمات، زنگ هشدار، تشخیص آهنگ، گوش‌دادن گروهی، پادکست‌ها و…). اگر زبان گوشی انگلیسی باشد، برنامه انگلیسی است.
-- **«پلی‌لیست‌های آماده برای تو» در اکسپلور:** درست بعد از «تازه‌های آرتیست‌های تو»، کارت‌های بزرگی می‌آید که با یک ضربه پخش می‌شوند: یک میکس برای هر سبک موردعلاقه‌ات (مثلاً «میکس پاپ فارسی») و یک رادیو برای هر خواننده‌ای که انتخاب کرده‌ای (آهنگ‌های خودش و آهنگ‌های مشابه).
+- **🔓 اتصال بدون فیلتر:** اگر یوتیوب روی اینترنتت فیلتر باشد، JixOne خودش از سرورهای رایگان پروژه‌ی [درفش (Derafsh)](https://github.com/Mehinator/Derafsh) وصل می‌شود؛ بدون فیلترشکن و فقط برای خود JixOne (بقیه‌ی گوشی دست نمی‌خورد). سروری انتخاب می‌شود که واقعاً آهنگ از آن پخش شود: قبل از وصل شدن، یک آهنگ واقعی از ابتدا و وسط دانلود و تست می‌شود. اگر سرور قطع شود، خودکار سرور سالم بعدی جایش می‌آید. در «تنظیمات ← اتصال بدون فیلتر» می‌شود حالت خودکار، همیشه روشن یا خاموش را انتخاب کرد. موتور اتصال: Xray-core.
+- **⬇️ آپدیتر درست شد:** نسخه‌ی جدید داخل خود برنامه دانلود می‌شود (با نوار پیشرفت) و صفحه‌ی نصب مستقیم باز می‌شود.
+- **🔑 راهنمای ورود:** اگر وارد حساب نشده باشی و پخش خطا بدهد، یک پیام کوتاه با دکمه‌ی «ورود با جیمیل» نشان داده می‌شود.
+- **🇮🇷 فارسی کامل:** اگر زبان گوشی فارسی باشد کل برنامه فارسی است (حدود ۶۷۰ متن تازه ترجمه شد)؛ اگر انگلیسی باشد، انگلیسی.
+- **🎧 «پلی‌لیست‌های آماده برای تو» در اکسپلور:** میکس هر سبک موردعلاقه و رادیوی هر خواننده‌ی انتخابی، با یک ضربه.
+- **✨ کارت‌های اکسپلور جمع‌وجورتر:** کارت «میکس تو» از یک بلوک بزرگ به یک ردیف کوچک تبدیل شد و کارت‌های آهنگ و آرتیست کوچک‌تر شدند تا چیزهای بیشتری در صفحه دیده شود.
 
-**English:** full Persian translation — the app follows the phone language (Persian or English); about 670 untranslated texts are now in Persian. New "Playlists for you" row in Explore, right after new releases: one-tap mixes for each favourite genre and a radio for each picked artist.
+**English:** Connect without filter — when YouTube is blocked, JixOne connects through free servers from the Derafsh project (Xray-core), for JixOne's traffic only; a server is used only after real audio downloads through it, with automatic failover. The updater now downloads and installs inside the app. Signed-out users get a short prompt with a Gmail sign-in button when playback fails. Full Persian translation following the phone language. One-tap "Playlists for you" in Explore. Smaller, tighter Explore cards.
 
 ---
 

@@ -83,9 +83,6 @@ object Unblocker {
         private set
 
     private const val TEST_VIDEO_ID = "dQw4w9WgXcQ"
-
-    /** 256 KB per range: about 15 s of audio; both ranges within the 15 s call timeout. */
-    private const val TEST_CHUNK = 256 * 1024L
     private const val BATCH_SIZE = 40
     private const val LIST_MAX_AGE_MS = 3 * 60 * 60 * 1000L
     private val MIRRORS =
@@ -261,7 +258,7 @@ object Unblocker {
         val previous = activePort
         activePort = port
         val ok =
-            withTimeoutOrNull(40_000) {
+            withTimeoutOrNull(25_000) {
                 InnerTubeXPlayer.clearStreamClientFailures()
                 // First start behind the filter: the visitor id YouTube needs
                 // could not be fetched yet; get it through this server.
@@ -272,37 +269,40 @@ object Unblocker {
                 val data =
                     InnerTubeXPlayer.playerResponseForPlayback(
                         videoId = TEST_VIDEO_ID,
-                        audioQuality = AudioQuality.AUTO,
+                        audioQuality = AudioQuality.LOW,
                         connectivityManager = cm,
                     ).getOrNull() ?: return@withTimeoutOrNull false
-                // "Connected" must mean "it plays": download real audio the
-                // way the player does — the start, then a piece from the
-                // middle (a seek) — fast enough to play without stalling.
-                val length = data.format.contentLength ?: 0L
-                val ranges =
-                    buildList {
-                        add(0L to TEST_CHUNK - 1)
-                        if (length > TEST_CHUNK * 4) add(length / 2 to length / 2 + TEST_CHUNK - 1)
-                    }
+                // "Connected" must mean "it plays": the start of the real
+                // audio must download through it, with the player's headers.
+                // (A stricter two-piece test in 1.1.0 rejected every free
+                // server; this is the check the working test build used.)
                 val client =
                     if (port == 0) {
                         directClient.newBuilder().proxy(null).proxySelector(ProxySelector.getDefault())
-                            .connectTimeout(15, TimeUnit.SECONDS).callTimeout(15, TimeUnit.SECONDS).build()
+                            .connectTimeout(12, TimeUnit.SECONDS).callTimeout(12, TimeUnit.SECONDS).build()
                     } else {
-                        clientVia(port, 15)
+                        clientVia(port, 12)
                     }
-                ranges.all { (from, to) ->
-                    val request =
-                        Request.Builder().url(data.streamUrl).apply {
-                            data.streamHeaders.forEach { (k, v) -> header(k, v) }
-                            header("Range", "bytes=$from-$to")
-                        }.build()
-                    runCatching {
-                        client.newCall(request).execute().use { r ->
-                            r.isSuccessful && (r.body?.bytes()?.size ?: 0) >= TEST_CHUNK
+                val request =
+                    Request.Builder().url(data.streamUrl).apply {
+                        data.streamHeaders.forEach { (k, v) -> header(k, v) }
+                        header("Range", "bytes=0-65535")
+                    }.build()
+                runCatching {
+                    client.newCall(request).execute().use { r ->
+                        if (!r.isSuccessful) return@use false
+                        // Read at most 64 KB even if the server ignores the range.
+                        val input = r.body?.byteStream() ?: return@use false
+                        val buffer = ByteArray(16 * 1024)
+                        var read = 0
+                        while (read < 65_536) {
+                            val n = input.read(buffer)
+                            if (n < 0) break
+                            read += n
                         }
-                    }.getOrDefault(false)
-                }
+                        read >= 32_768
+                    }
+                }.getOrDefault(false)
             } ?: false
         if (!ok) activePort = previous
         return ok

@@ -56,10 +56,10 @@ import coil3.compose.AsyncImage
 import com.metrolist.music.R
 
 /** Size of the cover square in the header. */
-private val HeaderCoverSize = 204.dp
+private val HeaderCoverSize = 148.dp
 
 /** Corner radius of the cover. */
-private val HeaderCoverRadius = 30.dp
+private val HeaderCoverRadius = 22.dp
 
 /**
  * The playlist hero: the artwork blurred behind a dark scrim, the cover
@@ -152,14 +152,14 @@ fun ModernPlaylistHeader(
                     modifier =
                         Modifier
                             .fillMaxWidth()
-                            .padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 24.dp),
+                            .padding(start = 24.dp, end = 24.dp, top = 12.dp, bottom = 16.dp),
                 ) {
                     Box(
                         modifier =
                             Modifier
                                 .size(HeaderCoverSize)
                                 .shadow(
-                                    elevation = 28.dp,
+                                    elevation = 20.dp,
                                     shape = RoundedCornerShape(HeaderCoverRadius),
                                     ambientColor = accent,
                                     spotColor = accent,
@@ -169,7 +169,7 @@ fun ModernPlaylistHeader(
                         content = cover,
                     )
 
-                    Spacer(Modifier.height(18.dp))
+                    Spacer(Modifier.height(12.dp))
 
                     if (label != null) {
                         Text(
@@ -191,7 +191,7 @@ fun ModernPlaylistHeader(
 
                     Text(
                         text = title,
-                        style = MaterialTheme.typography.headlineMedium,
+                        style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Black,
                         color = Color.White,
                         textAlign = TextAlign.Center,
@@ -239,7 +239,7 @@ fun ModernPlaylistHeader(
                         )
                     }
 
-                    Spacer(Modifier.height(22.dp))
+                    Spacer(Modifier.height(14.dp))
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -272,7 +272,7 @@ fun RowScope.PlaylistPlayButton(
         modifier =
             modifier
                 .weight(1f)
-                .height(56.dp)
+                .height(48.dp)
                 .shadow(elevation = 16.dp, shape = shape, ambientColor = jixAccent.start, spotColor = jixAccent.start)
                 .clip(shape)
                 .background(jixAccent.brush)
@@ -288,7 +288,7 @@ fun RowScope.PlaylistPlayButton(
         Spacer(Modifier.width(8.dp))
         Text(
             text = stringResource(R.string.play),
-            fontSize = 16.sp,
+            fontSize = 15.sp,
             fontWeight = FontWeight.ExtraBold,
             color = jixAccent.ink,
             maxLines = 1,
@@ -314,7 +314,7 @@ fun PlaylistIconButton(
                 width = 1.dp,
                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
             ),
-        modifier = modifier.size(52.dp),
+        modifier = modifier.size(44.dp),
     ) {
         Box(contentAlignment = Alignment.Center) {
             Icon(

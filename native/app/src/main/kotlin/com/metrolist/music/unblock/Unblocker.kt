@@ -181,9 +181,30 @@ object Unblocker {
      */
     private suspend fun directPlays(): Boolean = directWorks() && playsThrough(0)
 
-    /** A playback error while on the user's own connection: check it again. */
+    private var lastFailOver = 0L
+
+    /**
+     * A song failed. On the user's own connection: check it again. On a
+     * server: it connected but does not play, so move to another one
+     * (at most every 20 s, so one bad song does not cycle every server).
+     */
     fun onPlaybackFailed() {
-        if (mode == Mode.AUTO && _state.value is State.Direct) restart()
+        when (_state.value) {
+            is State.Direct -> if (mode == Mode.AUTO) restart()
+            is State.Connected -> {
+                val now = System.currentTimeMillis()
+                if (now - lastFailOver < 20_000) return
+                lastFailOver = now
+                val current = job
+                job =
+                    scope.launch {
+                        current?.cancel()
+                        failOver()
+                        if (_state.value is State.Connected) watchHealth()
+                    }
+            }
+            else -> Unit
+        }
     }
 
     private fun directWorks(): Boolean =
@@ -258,7 +279,9 @@ object Unblocker {
         val previous = activePort
         activePort = port
         val ok =
-            withTimeoutOrNull(25_000) {
+            // Generous: resolving through a slow free server (and the first
+            // PO-token setup) can take a while; 1.1.0 gave up too early.
+            withTimeoutOrNull(70_000) {
                 InnerTubeXPlayer.clearStreamClientFailures()
                 // First start behind the filter: the visitor id YouTube needs
                 // could not be fetched yet; get it through this server.
@@ -269,43 +292,66 @@ object Unblocker {
                 val data =
                     InnerTubeXPlayer.playerResponseForPlayback(
                         videoId = TEST_VIDEO_ID,
-                        audioQuality = AudioQuality.LOW,
+                        audioQuality = AudioQuality.AUTO,
                         connectivityManager = cm,
                     ).getOrNull() ?: return@withTimeoutOrNull false
-                // "Connected" must mean "it plays": the start of the real
-                // audio must download through it, with the player's headers.
-                // (A stricter two-piece test in 1.1.0 rejected every free
-                // server; this is the check the working test build used.)
                 val client =
                     if (port == 0) {
                         directClient.newBuilder().proxy(null).proxySelector(ProxySelector.getDefault())
-                            .connectTimeout(12, TimeUnit.SECONDS).callTimeout(12, TimeUnit.SECONDS).build()
+                            .connectTimeout(15, TimeUnit.SECONDS).readTimeout(15, TimeUnit.SECONDS)
+                            .callTimeout(25, TimeUnit.SECONDS).build()
                     } else {
-                        clientVia(port, 12)
+                        clientVia(port, 25).newBuilder().readTimeout(15, TimeUnit.SECONDS).build()
                     }
-                val request =
-                    Request.Builder().url(data.streamUrl).apply {
-                        data.streamHeaders.forEach { (k, v) -> header(k, v) }
-                        header("Range", "bytes=0-65535")
-                    }.build()
-                runCatching {
-                    client.newCall(request).execute().use { r ->
-                        if (!r.isSuccessful) return@use false
-                        // Read at most 64 KB even if the server ignores the range.
-                        val input = r.body?.byteStream() ?: return@use false
-                        val buffer = ByteArray(16 * 1024)
-                        var read = 0
-                        while (read < 65_536) {
-                            val n = input.read(buffer)
-                            if (n < 0) break
-                            read += n
+                // "Connected" must mean "it keeps playing", not just "it
+                // starts": YouTube can serve the first seconds and then
+                // refuse the rest. So fetch the start, then a piece well
+                // past it (where a seek or the rest of the song would be).
+                val length = data.format.contentLength ?: 0L
+                val pieces =
+                    buildList {
+                        add(0L to 65_536)
+                        if (length > 2_000_000) add(length / 2 to 131_072)
+                        else if (length > 400_000) add(length - 140_000 to 131_072)
+                    }
+                pieces.all { (from, size) ->
+                    val request =
+                        Request.Builder().url(data.streamUrl).apply {
+                            data.streamHeaders.forEach { (k, v) -> header(k, v) }
+                            header("Range", "bytes=$from-${from + size - 1}")
+                        }.build()
+                    runCatching {
+                        client.newCall(request).execute().use { r ->
+                            if (!r.isSuccessful) return@use false
+                            // Read at most [size] even if the server ignores the range.
+                            val input = r.body?.byteStream() ?: return@use false
+                            val buffer = ByteArray(16 * 1024)
+                            var read = 0
+                            while (read < size) {
+                                val n = input.read(buffer)
+                                if (n < 0) break
+                                read += n
+                            }
+                            read >= size / 2
                         }
-                        read >= 32_768
-                    }
-                }.getOrDefault(false)
+                    }.getOrDefault(false)
+                }
             } ?: false
         if (!ok) activePort = previous
         return ok
+    }
+
+    /** Moves to the next backup that really plays; searches again if none does. */
+    private suspend fun failOver() {
+        val next = backups.firstOrNull { (_, p) -> playsThrough(p) }
+        if (next != null) {
+            backups = backups.dropWhile { it != next }.drop(1)
+            activePort = next.second
+            saveGood(next.first)
+            _state.value = State.Connected(next.first, 0)
+        } else {
+            connect(exclude = setOfNotNull((_state.value as? State.Connected)?.server))
+        }
     }
 
     /** While connected: if the server stops answering, move to a backup, else search again. */
@@ -321,15 +367,7 @@ object Unblocker {
             failures = if (ok) 0 else failures + 1
             if (failures >= 2) {
                 failures = 0
-                val next = backups.firstOrNull { (_, p) -> playsThrough(p) }
-                if (next != null) {
-                    backups = backups.dropWhile { it != next }.drop(1)
-                    activePort = next.second
-                    saveGood(next.first)
-                    _state.value = State.Connected(next.first, 0)
-                } else {
-                    connect(exclude = emptySet())
-                }
+                failOver()
             }
         }
     }

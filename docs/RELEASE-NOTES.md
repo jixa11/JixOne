@@ -1,9 +1,9 @@
 ## 🎧 JixOne 1.1.1 — n1.1.1
 
-- **🔓 اتصال بدون فیلتر دوباره کار می‌کند:** تست پخش در ۱.۱.۰ آن‌قدر سخت‌گیر بود که تقریباً همه‌ی سرورهای رایگان رد می‌شدند و بدون فیلترشکن وصل نمی‌شد. تست به نسخه‌ی امتحان‌شده برگشت: هنوز قبل از وصل شدن یک تکه‌ی واقعی از آهنگ از سرور دانلود می‌شود.
+- **🔓 اتصال بدون فیلتر درست شد:** در ۱.۱.۰ تست سرورها زود قطع می‌شد و هیچ سروری قبول نمی‌شد. حالا هر سرور با صبر بیشتر تست می‌شود: هم شروع آهنگ و هم یک تکه از وسطش باید از سرور دانلود شود، تا «وصل شد» یعنی آهنگ تا آخر پخش شود، نه فقط چند ثانیه‌ی اول. اگر وسط وصل بودن آهنگی پخش نشود، برنامه خودش سرور دیگری را امتحان می‌کند.
 - **✨ صفحه‌ی پلی‌لیست و آلبوم جمع‌وجورتر:** کاور بالای صفحه، عنوان و دکمه‌ها کوچک‌تر شدند و کارت‌های پلی‌لیست، آلبوم و آرتیست در کتابخانه هم کوچک‌تر شدند تا ستون‌های بیشتری جا شود.
 
-**English:** Connect without filter works again — 1.1.0's playback check was too strict and rejected almost every free server; it is back to the proven check, which still downloads real audio before connecting. Smaller playlist/album page header, and smaller library grid cards.
+**English:** Connect without filter fixed — 1.1.0 gave each server too little time and accepted none; servers now get a patient test that downloads both the start and a later piece of a real song, so a connected server keeps playing, and a playback error while connected switches to another server automatically. Smaller playlist/album page header, and smaller library grid cards.
 
 ---
 

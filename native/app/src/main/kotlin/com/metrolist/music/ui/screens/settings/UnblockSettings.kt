@@ -54,6 +54,7 @@ fun UnblockSettings(navController: NavController) {
     val mode = Unblocker.Mode.entries.find { it.name == modeName } ?: Unblocker.Mode.AUTO
     val state by Unblocker.state.collectAsState()
     val uriHandler = LocalUriHandler.current
+    val context = androidx.compose.ui.platform.LocalContext.current
 
     fun choose(newMode: Unblocker.Mode) {
         onModeChange(newMode.name)
@@ -90,6 +91,27 @@ fun UnblockSettings(navController: NavController) {
                                 (state as? Unblocker.State.Connected)?.takeIf { it.pingMs > 0 }?.let { connected ->
                                     { Text(stringResource(R.string.jix_unblock_ping, connected.pingMs)) }
                                 },
+                        ),
+                    )
+                    // Exactly what happened, to send to the developer.
+                    add(
+                        Material3SettingsItem(
+                            icon = painterResource(R.drawable.share),
+                            title = { Text(stringResource(R.string.jix_unblock_report)) },
+                            description = { Text(stringResource(R.string.jix_unblock_report_desc)) },
+                            onClick = {
+                                val text =
+                                    com.metrolist.music.unblock.Diag.report(
+                                        "JixOne ${com.metrolist.music.BuildConfig.VERSION_NAME} · Android ${android.os.Build.VERSION.RELEASE} · " +
+                                            "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL} · mode=$mode · state=$state",
+                                    )
+                                val send =
+                                    android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                                        type = "text/plain"
+                                        putExtra(android.content.Intent.EXTRA_TEXT, text)
+                                    }
+                                context.startActivity(android.content.Intent.createChooser(send, null))
+                            },
                         ),
                     )
                     if (mode != Unblocker.Mode.OFF && state !is Unblocker.State.Searching && state !is Unblocker.State.Checking) {

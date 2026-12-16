@@ -3030,6 +3030,10 @@ class MusicService :
         super.onPlayerError(error)
         // JixOne: if this was on the user's own connection, re-test it; when
         // it no longer plays, the no-filter connection takes over.
+        com.metrolist.music.unblock.Diag.log(
+            "PLAYER ERROR ${error.errorCodeName} (${error.errorCode}) client=${currentStreamClient.value} " +
+                com.metrolist.music.unblock.Diag.describe(error),
+        )
         // Decoder/audio-device errors (4000+) are not the connection's fault.
         if (error.errorCode < 4000) com.metrolist.music.unblock.Unblocker.onPlaybackFailed()
 
@@ -3862,6 +3866,7 @@ class MusicService :
                         ),
                     )
                 }.getOrElse { throwable ->
+                    com.metrolist.music.unblock.Diag.log("player resolve $mediaId failed: ${com.metrolist.music.unblock.Diag.describe(throwable)}")
                     when (throwable) {
                         is PlaybackException -> {
                             throw throwable
@@ -3947,6 +3952,10 @@ class MusicService :
 
                 val streamUrl = nonNullPlayback.streamUrl
                 currentStreamClient.value = nonNullPlayback.streamClient
+                com.metrolist.music.unblock.Diag.log(
+                    "player resolved $mediaId client=${nonNullPlayback.streamClient} itag=${nonNullPlayback.format.itag} " +
+                        "bounded=${nonNullPlayback.requireBoundedRange} chunk=${nonNullPlayback.rangeChunkSizeBytes}",
+                )
 
                 songUrlCache.put(
                     mediaId = mediaId,

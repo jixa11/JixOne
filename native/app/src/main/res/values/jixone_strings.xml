@@ -1111,4 +1111,6 @@
     <string name="jix_unblock_credit_xray">Connection engine: Xray-core</string>
     <string name="jix_unblock_banner">Connecting without filter… one moment</string>
     <string name="jix_unblock_failed_banner">No working server found. Tap to try again.</string>
+    <string name="jix_unblock_report">Send report</string>
+    <string name="jix_unblock_report_desc">What the connection did, step by step — send it to the developer if music does not play.</string>
 </resources>

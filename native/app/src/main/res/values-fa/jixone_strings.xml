@@ -311,4 +311,6 @@
     <string name="jix_unblock_credit_xray">موتور اتصال: Xray-core</string>
     <string name="jix_unblock_banner">در حال وصل شدن بدون فیلتر… یک لحظه</string>
     <string name="jix_unblock_failed_banner">سرور سالمی پیدا نشد. برای امتحان دوباره بزن.</string>
+    <string name="jix_unblock_report">ارسال گزارش</string>
+    <string name="jix_unblock_report_desc">کارهایی که اتصال قدم به قدم انجام داده؛ اگر آهنگ پخش نمی‌شود برای سازنده بفرست.</string>
 </resources>

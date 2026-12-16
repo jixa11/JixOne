@@ -75,8 +75,10 @@ object Unblocker {
     private var activePort = 0
         set(value) {
             if (field != value) lastSwitch = System.currentTimeMillis()
+            val wasProxied = field > 0
             field = value
             SocksRelay.switchTo(value)
+            if (wasProxied != (value > 0)) applyWebViewProxy(value > 0)
         }
 
     @Volatile
@@ -161,6 +163,7 @@ object Unblocker {
         job =
             scope.launch {
                 stopCore()
+                Diag.log("restart mode=$mode skipCurrent=$skipCurrent")
                 when {
                     mode == Mode.OFF -> _state.value = State.Off
                     !XrayProcess.isAvailable(appContext) -> {
@@ -169,7 +172,10 @@ object Unblocker {
                     mode == Mode.AUTO && run {
                         _state.value = State.Checking
                         directPlays()
-                    } -> _state.value = State.Direct
+                    } -> {
+                        Diag.log("own connection plays -> Direct")
+                        _state.value = State.Direct
+                    }
                     else -> {
                         connect(exclude = setOfNotNull(current?.takeIf { skipCurrent }))
                         watchHealth()
@@ -200,8 +206,43 @@ object Unblocker {
     /** Servers that connected but did not play a song this session. */
     private val badServers = java.util.Collections.synchronizedSet(mutableSetOf<ProxyServer>())
 
+    /**
+     * YouTube's PO token is made in a WebView, which ignores the app's Java
+     * proxy settings: point it at the relay too, so it is not filtered.
+     */
+    private fun applyWebViewProxy(on: Boolean) {
+        android.os.Handler(android.os.Looper.getMainLooper()).post {
+            runCatching {
+                if (!androidx.webkit.WebViewFeature.isFeatureSupported(androidx.webkit.WebViewFeature.PROXY_OVERRIDE)) {
+                    Diag.log("webview proxy: not supported")
+                    return@runCatching
+                }
+                val controller = androidx.webkit.ProxyController.getInstance()
+                val executor = java.util.concurrent.Executor { it.run() }
+                if (on) {
+                    // Chromium spells SOCKS5 "socks5://"; older WebViews may only take "socks://".
+                    val applied =
+                        listOf("socks5", "socks").firstOrNull { scheme ->
+                            runCatching {
+                                val config =
+                                    androidx.webkit.ProxyConfig.Builder()
+                                        .addProxyRule("$scheme://127.0.0.1:${SocksRelay.port}")
+                                        .addBypassRule("127.0.0.1")
+                                        .build()
+                                controller.setProxyOverride(config, executor) { Diag.log("webview proxy: on ($scheme)") }
+                            }.onFailure { Diag.log("webview proxy $scheme: ${Diag.describe(it)}") }.isSuccess
+                        }
+                    if (applied == null) Diag.log("webview proxy: none accepted")
+                } else {
+                    controller.clearProxyOverride(executor) { Diag.log("webview proxy: off") }
+                }
+            }.onFailure { Diag.log("webview proxy failed: ${Diag.describe(it)}") }
+        }
+    }
+
     /** Marks [server] as the one in use and tells the player to retry with it. */
     private fun announce(server: ProxyServer, pingMs: Long) {
+        Diag.log("CONNECTED ${server.name.trim()} port=$activePort")
         _state.value = State.Connected(server, pingMs)
         _serverChanges.value = _serverChanges.value + 1
     }
@@ -217,7 +258,11 @@ object Unblocker {
             is State.Direct -> if (mode == Mode.AUTO) restart()
             is State.Connected -> {
                 // Errors right after a switch are the connections we cut, not the server.
-                if (failingOver || System.currentTimeMillis() - lastSwitch < 3_000) return
+                if (failingOver || System.currentTimeMillis() - lastSwitch < 3_000) {
+                    Diag.log("playback failed (ignored: switching)")
+                    return
+                }
+                Diag.log("playback failed on ${state.server.name.trim()} -> next server")
                 failingOver = true
                 badServers += state.server
                 forgetGood(state.server)
@@ -251,6 +296,7 @@ object Unblocker {
             _state.value = State.Failed
             return
         }
+        Diag.log("search: ${candidates.size} candidates (${known.size} known good, ${badServers.size} bad skipped)")
         var tested = 0
         _state.value = State.Searching(0, candidates.size)
         for (batch in candidates.chunked(BATCH_SIZE)) {
@@ -303,7 +349,8 @@ object Unblocker {
         // 2. The request test: does YouTube actually let us play through it?
         // Region first (US plays best), then speed; a few per batch keeps the search short.
         val ranked = alive.sortedWith(compareBy({ regionRank(it.first.name) }, { it.third }))
-        for ((index, entry) in ranked.take(8).withIndex()) {
+        Diag.log("batch ${batch.size}: ${alive.size} answer; trying ${ranked.take(5).joinToString { "${it.first.name.trim()} ${it.third}ms" }}")
+        for ((index, entry) in ranked.take(5).withIndex()) {
             val (server, port, ping) = entry
             if (playsThrough(port)) {
                 activePort = port
@@ -324,7 +371,7 @@ object Unblocker {
         val ok =
             // Generous: resolving through a slow free server (and the first
             // PO-token setup) can take a while; 1.1.0 gave up too early.
-            withTimeoutOrNull(45_000) {
+            withTimeoutOrNull(30_000) {
                 InnerTubeXPlayer.clearStreamClientFailures()
                 // First start behind the filter: the visitor id YouTube needs
                 // could not be fetched yet; get it through this server.
@@ -337,7 +384,12 @@ object Unblocker {
                         videoId = TEST_VIDEO_ID,
                         audioQuality = AudioQuality.AUTO,
                         connectivityManager = cm,
-                    ).getOrNull() ?: return@withTimeoutOrNull false
+                    ).onFailure { Diag.log("  port $port resolve failed: ${Diag.describe(it)}") }
+                        .getOrNull() ?: return@withTimeoutOrNull false
+                Diag.log(
+                    "  port $port resolved: client=${data.streamClient} itag=${data.format.itag} len=${data.format.contentLength} " +
+                        "bounded=${data.requireBoundedRange} chunk=${data.rangeChunkSizeBytes} host=${runCatching { java.net.URI(data.streamUrl).host }.getOrNull()}",
+                )
                 val client =
                     if (port == 0) {
                         directClient.newBuilder().proxy(null).proxySelector(ProxySelector.getDefault())
@@ -363,9 +415,13 @@ object Unblocker {
                             data.streamHeaders.forEach { (k, v) -> header(k, v) }
                             header("Range", "bytes=$from-${from + size - 1}")
                         }.build()
+                    val started = System.currentTimeMillis()
                     runCatching {
                         client.newCall(request).execute().use { r ->
-                            if (!r.isSuccessful) return@use false
+                            if (!r.isSuccessful) {
+                                Diag.log("  port $port range $from: HTTP ${r.code}")
+                                return@use false
+                            }
                             // Read at most [size] even if the server ignores the range.
                             val input = r.body?.byteStream() ?: return@use false
                             val buffer = ByteArray(16 * 1024)
@@ -375,11 +431,14 @@ object Unblocker {
                                 if (n < 0) break
                                 read += n
                             }
+                            Diag.log("  port $port range $from: HTTP ${r.code} ${read}B in ${System.currentTimeMillis() - started}ms")
                             read >= size / 2
                         }
-                    }.getOrDefault(false)
+                    }.onFailure { Diag.log("  port $port range $from failed: ${Diag.describe(it)}") }
+                        .getOrDefault(false)
                 }
-            } ?: false
+            } ?: false.also { Diag.log("  port $port: timed out") }
+        Diag.log("  port $port plays=$ok")
         if (!ok) activePort = previous
         return ok
     }

@@ -1236,6 +1236,12 @@ class MainActivity : FragmentActivity() {
                                             // top-bar action is consolidated into its
                                             // dropdown menu (Account, Settings, Listen
                                             // Together, Equalizer, Integrations).
+                                            // Connection status dot: tap for status,
+                                            // another server and the mode.
+                                            com.metrolist.music.ui.jix.UnblockDot(
+                                                onClick = { navController.navigate("settings/unblock") },
+                                                modifier = Modifier.padding(end = 4.dp),
+                                            )
                                             Box(modifier = Modifier.padding(end = 8.dp)) {
                                                 // One menu button for everything that is
                                                 // not a tab: a glass disc with a menu icon.

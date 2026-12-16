@@ -524,6 +524,28 @@ object YouTube {
                     } else {
                         emptyList()
                     }
+                        .let { songs ->
+                            // The album page's own rows carry the play counts;
+                            // the playlist rows the songs come from often don't.
+                            val counts =
+                                response.contents.twoColumnBrowseResultsRenderer.secondaryContents
+                                    ?.sectionListRenderer
+                                    ?.contents
+                                    ?.firstOrNull()
+                                    ?.musicShelfRenderer
+                                    ?.contents
+                                    ?.getItems()
+                                    ?.mapNotNull { row ->
+                                        val id = row.playlistItemData?.videoId ?: return@mapNotNull null
+                                        PageHelper.extractPlayCount(
+                                            row.flexColumns.map { it.musicResponsiveListItemFlexColumnRenderer.text?.runs },
+                                        )?.let { id to it }
+                                    }?.toMap()
+                                    .orEmpty()
+                            songs.map { song ->
+                                if (song.playCountText == null && counts[song.id] != null) song.copy(playCountText = counts[song.id]) else song
+                            }
+                        }
                 // When YouTube credits the album to a label/distributor channel (the header
                 // strapline) but every track names the same performing artist, surface the
                 // performer as the album artist instead of the label.

@@ -172,4 +172,19 @@ object PageHelper {
                     run.text.parseTime() == null
             }
             ?.text
+
+    /**
+     * A play count inside a run list such as a search row's subtitle
+     * ("Song • Artist • 1.2B plays"): a plain (unlinked) run that starts
+     * with a number and goes on with a word, and is not a duration.
+     */
+    fun extractPlayCountFromRuns(runs: List<Run>?): String? =
+        runs.orEmpty().firstOrNull { run ->
+            val text = run.text.trim()
+            run.navigationEndpoint == null &&
+                !text.isDurationText() &&
+                PLAY_COUNT.matches(text)
+        }?.text?.trim()
+
+    private val PLAY_COUNT = Regex("""^[\d\u06F0-\u06F9][\d\u06F0-\u06F9.,٫٬]*\s*\S{0,3}\s+\S.*$""")
 }

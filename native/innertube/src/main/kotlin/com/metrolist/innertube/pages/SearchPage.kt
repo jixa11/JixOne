@@ -150,6 +150,7 @@ object SearchPage {
                             )
                         },
                     duration = PageHelper.extractDuration(metadataRuns),
+                    playCountText = PageHelper.extractPlayCountFromRuns(metadataRuns),
                     musicVideoType = renderer.musicVideoType,
                     thumbnail = renderer.thumbnail?.getThumbnailUrl() ?: return null,
                     explicit =

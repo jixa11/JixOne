@@ -56,10 +56,10 @@ import coil3.compose.AsyncImage
 import com.metrolist.music.R
 
 /** Size of the cover square in the header. */
-private val HeaderCoverSize = 148.dp
+private val HeaderCoverSize = 108.dp
 
 /** Corner radius of the cover. */
-private val HeaderCoverRadius = 22.dp
+private val HeaderCoverRadius = 16.dp
 
 /**
  * The playlist hero: the artwork blurred behind a dark scrim, the cover
@@ -95,7 +95,7 @@ fun ModernPlaylistHeader(
     // A light scheme's primary is too dark to read on the scrim.
     val lightScheme = base.surface.luminance() > 0.5f
     val accent = if (lightScheme) base.inversePrimary else base.primary
-    val heroShape = RoundedCornerShape(bottomStart = 36.dp, bottomEnd = 36.dp)
+    val heroShape = RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp)
 
     Box(
         modifier =
@@ -147,82 +147,65 @@ fun ModernPlaylistHeader(
                 ),
         ) {
             CompositionLocalProvider(LocalContentColor provides Color.White) {
+                // Compact: cover on one side, details beside it, so the
+                // songs start high on the screen.
                 Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
                     modifier =
                         Modifier
                             .fillMaxWidth()
-                            .padding(start = 24.dp, end = 24.dp, top = 12.dp, bottom = 16.dp),
+                            .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 14.dp),
                 ) {
-                    Box(
-                        modifier =
-                            Modifier
-                                .size(HeaderCoverSize)
-                                .shadow(
-                                    elevation = 20.dp,
-                                    shape = RoundedCornerShape(HeaderCoverRadius),
-                                    ambientColor = accent,
-                                    spotColor = accent,
-                                )
-                                .clip(RoundedCornerShape(HeaderCoverRadius))
-                                .background(Color.White.copy(alpha = 0.12f)),
-                        content = cover,
-                    )
-
-                    Spacer(Modifier.height(12.dp))
-
-                    if (label != null) {
-                        Text(
-                            text = label.uppercase(),
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 1.6.sp,
-                            color = accent,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
                             modifier =
                                 Modifier
-                                    .clip(RoundedCornerShape(50))
-                                    .background(Color.White.copy(alpha = 0.14f))
-                                    .padding(horizontal = 12.dp, vertical = 5.dp),
+                                    .size(HeaderCoverSize)
+                                    .shadow(
+                                        elevation = 14.dp,
+                                        shape = RoundedCornerShape(HeaderCoverRadius),
+                                        ambientColor = accent,
+                                        spotColor = accent,
+                                    )
+                                    .clip(RoundedCornerShape(HeaderCoverRadius))
+                                    .background(Color.White.copy(alpha = 0.12f)),
+                            content = cover,
                         )
-                        Spacer(Modifier.height(10.dp))
-                    }
-
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Black,
-                        color = Color.White,
-                        textAlign = TextAlign.Center,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-
-                    if (authorRow != null) {
-                        Spacer(Modifier.height(10.dp))
-                        authorRow()
-                    }
-
-                    Spacer(Modifier.height(12.dp))
-                    // Each fact gets its own glass pill: "17 songs", "1:02:27".
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        metadata.split(" • ", " · ").map { it.trim() }.filter { it.isNotEmpty() }.take(3).forEach { fact ->
+                        Spacer(Modifier.width(14.dp))
+                        Column(Modifier.weight(1f)) {
+                            if (label != null) {
+                                Text(
+                                    text = label.uppercase(),
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 1.2.sp,
+                                    color = accent,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Spacer(Modifier.height(4.dp))
+                            }
                             Text(
-                                text = fact,
+                                text = title,
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Black,
+                                color = Color.White,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            if (authorRow != null) {
+                                Spacer(Modifier.height(4.dp))
+                                authorRow()
+                            }
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                text =
+                                    metadata.split(" • ", " · ").map { it.trim() }.filter { it.isNotEmpty() }
+                                        .take(3).joinToString(" • "),
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = Color.White,
+                                color = Color.White.copy(alpha = 0.82f),
                                 maxLines = 1,
-                                modifier =
-                                    Modifier
-                                        .clip(RoundedCornerShape(50))
-                                        .background(Color.White.copy(alpha = 0.14f))
-                                        .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(50))
-                                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
                     }
@@ -233,13 +216,12 @@ fun ModernPlaylistHeader(
                             text = description,
                             style = MaterialTheme.typography.bodySmall,
                             color = Color.White.copy(alpha = 0.70f),
-                            textAlign = TextAlign.Center,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
 
-                    Spacer(Modifier.height(14.dp))
+                    Spacer(Modifier.height(12.dp))
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),

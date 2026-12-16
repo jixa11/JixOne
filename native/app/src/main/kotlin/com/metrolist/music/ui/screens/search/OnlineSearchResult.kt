@@ -292,6 +292,7 @@ fun OnlineSearchResult(
                 },
             isPlaying = isPlaying,
             trailingContent = {
+                (item as? SongItem)?.playCountText?.let { com.metrolist.music.ui.jix.JixPlayCount(it) }
                 IconButton(
                     onClick = longClick,
                 ) {

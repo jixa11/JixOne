@@ -3030,7 +3030,8 @@ class MusicService :
         super.onPlayerError(error)
         // JixOne: if this was on the user's own connection, re-test it; when
         // it no longer plays, the no-filter connection takes over.
-        com.metrolist.music.unblock.Unblocker.onPlaybackFailed()
+        // Decoder/audio-device errors (4000+) are not the connection's fault.
+        if (error.errorCode < 4000) com.metrolist.music.unblock.Unblocker.onPlaybackFailed()
 
         if (!playerInitialized.value) {
             Timber.tag(TAG).e(error, "Player error occurred but player not initialized")

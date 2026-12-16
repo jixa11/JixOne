@@ -77,7 +77,6 @@ object Unblocker {
             if (field != value) lastSwitch = System.currentTimeMillis()
             field = value
             SocksRelay.switchTo(value)
-            if (value > 0) _serverChanges.value = _serverChanges.value + 1
         }
 
     @Volatile
@@ -195,26 +194,42 @@ object Unblocker {
      */
     private suspend fun directPlays(): Boolean = directWorks() && playsThrough(0)
 
-    private var lastFailOver = 0L
+    @Volatile
+    private var failingOver = false
+
+    /** Servers that connected but did not play a song this session. */
+    private val badServers = java.util.Collections.synchronizedSet(mutableSetOf<ProxyServer>())
+
+    /** Marks [server] as the one in use and tells the player to retry with it. */
+    private fun announce(server: ProxyServer, pingMs: Long) {
+        _state.value = State.Connected(server, pingMs)
+        _serverChanges.value = _serverChanges.value + 1
+    }
 
     /**
      * A song failed. On the user's own connection: check it again. On a
-     * server: it connected but does not play, so move to another one
-     * (at most every 20 s, so one bad song does not cycle every server).
+     * server: it connected but does not play, so drop it and move to the
+     * next one; the player retries the song on each new server, so this
+     * repeats until a server plays it (or none is left).
      */
     fun onPlaybackFailed() {
-        when (_state.value) {
+        when (val state = _state.value) {
             is State.Direct -> if (mode == Mode.AUTO) restart()
             is State.Connected -> {
-                val now = System.currentTimeMillis()
-                // Errors right after a switch are the cut connections, not the server.
-                if (now - lastFailOver < 20_000 || now - lastSwitch < 15_000) return
-                lastFailOver = now
+                // Errors right after a switch are the connections we cut, not the server.
+                if (failingOver || System.currentTimeMillis() - lastSwitch < 3_000) return
+                failingOver = true
+                badServers += state.server
+                forgetGood(state.server)
                 val current = job
                 job =
                     scope.launch {
-                        current?.cancel()
-                        failOver()
+                        try {
+                            current?.cancel()
+                            failOver()
+                        } finally {
+                            failingOver = false
+                        }
                         if (_state.value is State.Connected) watchHealth()
                     }
             }
@@ -230,7 +245,8 @@ object Unblocker {
     private suspend fun connect(exclude: Set<ProxyServer>) {
         val known = loadGood()
         val list = loadServers()
-        val candidates = (known + list.sortedBy { regionRank(it.name) }).distinct().filterNot { it in exclude }
+        val candidates =
+            (known + list.sortedBy { regionRank(it.name) }).distinct().filterNot { it in exclude || it in badServers }
         if (candidates.isEmpty()) {
             _state.value = State.Failed
             return
@@ -293,7 +309,7 @@ object Unblocker {
                 activePort = port
                 backups = ranked.drop(index + 1).map { it.first to it.second }
                 saveGood(server)
-                _state.value = State.Connected(server, ping)
+                announce(server, ping)
                 return true
             }
         }
@@ -370,14 +386,14 @@ object Unblocker {
 
     /** Moves to the next backup that really plays; searches again if none does. */
     private suspend fun failOver() {
-        val next = backups.firstOrNull { (_, p) -> playsThrough(p) }
+        val next = backups.firstOrNull { (server, p) -> server !in badServers && playsThrough(p) }
         if (next != null) {
             backups = backups.dropWhile { it != next }.drop(1)
             activePort = next.second
             saveGood(next.first)
-            _state.value = State.Connected(next.first, 0)
+            announce(next.first, 0)
         } else {
-            connect(exclude = setOfNotNull((_state.value as? State.Connected)?.server))
+            connect(exclude = badServers.toSet() + setOfNotNull((_state.value as? State.Connected)?.server))
         }
     }
 
@@ -454,6 +470,12 @@ object Unblocker {
     /** Servers that worked before, newest first: they are tried first next time. */
     private fun loadGood(): List<ProxyServer> =
         File(dir, "good.txt").takeIf { it.exists() }?.readLines()?.filter { it.isNotBlank() }?.map(::ProxyServer).orEmpty()
+
+    private fun forgetGood(server: ProxyServer) {
+        runCatching {
+            File(dir, "good.txt").writeText(loadGood().filter { it != server }.joinToString("\n") { it.link })
+        }
+    }
 
     private fun saveGood(server: ProxyServer) {
         val list = (listOf(server) + loadGood()).distinct().take(10)

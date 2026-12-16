@@ -427,7 +427,7 @@ fun JixHeroCard(
     onPlay: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val shape = RoundedCornerShape(24.dp)
+    val shape = RoundedCornerShape(18.dp)
     val ink = LocalJixAccent.current.ink
     val glow = LocalJixAccent.current.start
     // A compact banner (one row) instead of a quarter-screen block.
@@ -435,8 +435,8 @@ fun JixHeroCard(
         modifier =
             modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp)
-                .shadow(elevation = 10.dp, shape = shape, ambientColor = glow, spotColor = glow)
+                .padding(horizontal = 16.dp, vertical = 4.dp)
+                .shadow(elevation = 6.dp, shape = shape, ambientColor = glow, spotColor = glow)
                 .clip(shape)
                 .background(jixAccentBrush())
                 .clickable(onClick = onPlay),
@@ -445,15 +445,15 @@ fun JixHeroCard(
             Modifier
                 .align(Alignment.TopEnd)
                 .offset(x = 40.dp, y = (-50).dp)
-                .size(130.dp)
+                .size(100.dp)
                 .clip(CircleShape)
                 .background(Color.White.copy(alpha = 0.12f)),
         )
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy((-12).dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy((-10).dp)) {
                 artistImages.take(3).forEach { url ->
                     AsyncImage(
                         model = url,
@@ -461,27 +461,19 @@ fun JixHeroCard(
                         contentScale = ContentScale.Crop,
                         modifier =
                             Modifier
-                                .size(38.dp)
+                                .size(30.dp)
                                 .border(2.dp, Color.White, CircleShape)
                                 .clip(CircleShape)
                                 .background(Color.White.copy(alpha = 0.25f)),
                     )
                 }
             }
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Text(
-                    text = eyebrow.uppercase(),
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.2.sp,
-                    color = ink.copy(alpha = 0.85f),
-                    maxLines = 1,
-                )
-                Text(
                     text = title,
-                    fontSize = 19.sp,
-                    lineHeight = 22.sp,
+                    fontSize = 16.sp,
+                    lineHeight = 19.sp,
                     fontWeight = FontWeight.Black,
                     color = ink,
                     maxLines = 1,
@@ -490,7 +482,7 @@ fun JixHeroCard(
                 if (subtitle.isNotBlank()) {
                     Text(
                         text = subtitle,
-                        fontSize = 12.sp,
+                        fontSize = 11.sp,
                         color = ink.copy(alpha = 0.88f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -498,7 +490,7 @@ fun JixHeroCard(
                 }
             }
             Spacer(Modifier.width(8.dp))
-            JixPlayButton(onClick = onPlay, size = 44.dp, onColor = true)
+            JixPlayButton(onClick = onPlay, size = 36.dp, onColor = true)
         }
     }
 }

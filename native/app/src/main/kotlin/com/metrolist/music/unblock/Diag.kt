@@ -16,6 +16,7 @@ object Diag {
 
     fun log(message: String) {
         val line = "${time.format(Date())} $message"
+        android.util.Log.i("JixUnblock", message)
         synchronized(lines) {
             lines.addLast(line)
             while (lines.size > 400) lines.removeFirst()

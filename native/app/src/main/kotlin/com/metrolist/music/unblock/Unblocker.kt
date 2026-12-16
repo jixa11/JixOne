@@ -22,7 +22,9 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.OkHttpClient
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.File
 import java.io.IOException
 import java.net.InetSocketAddress
@@ -97,7 +99,11 @@ object Unblocker {
     var mode: Mode = Mode.AUTO
         private set
 
-    private const val TEST_VIDEO_ID = "dQw4w9WgXcQ"
+    // Ordinary songs: YouTube asks bot-flagged server IPs to sign in for
+    // these. (The famous "dQw4w9WgXcQ" is exempt and passed on every server,
+    // so servers that play nothing else were accepted.)
+    private val TEST_VIDEO_IDS = listOf("kJQP7kiw5Fk", "60ItHLz5WEA", "fJ9rUzIMcZQ")
+    private val TEST_VIDEO_ID = TEST_VIDEO_IDS.first()
     private const val BATCH_SIZE = 40
 
     /** A YouTube video server (googlevideo), as Derafsh probes it. */
@@ -359,9 +365,11 @@ object Unblocker {
         val bulkGate = Semaphore(12)
         val strong =
             coroutineScopeAsync(alive) { entry ->
-                bulkGate.withPermit { entry.takeIf { bulkBytes(it.second) >= 400_000 } }
+                bulkGate.withPermit {
+                    entry.takeIf { youtubeAllows(it.second) && bulkBytes(it.second) >= 400_000 }
+                }
             }.filterNotNull()
-        Diag.log("batch: ${strong.size} of ${alive.size} download 600 KB")
+        Diag.log("batch: ${strong.size} of ${alive.size} not bot-flagged and download 600 KB")
         // List order (community-ranked) first; a few per batch keeps the search short.
         val ranked = strong
         Diag.log("batch ${batch.size}: ${alive.size} answer; trying ${ranked.take(5).joinToString { "${it.first.name.trim()} ${it.third}ms" }}")
@@ -492,7 +500,10 @@ object Unblocker {
                     clientVia(port).newCall(Request.Builder().url(VIDEO_PROBE).build()).execute().use { it.code == 204 }
                 }.getOrDefault(false)
             failures = if (ok) 0 else failures + 1
-            if (ok && rounds % 4 == 1) {
+            if (ok && rounds % 4 == 1 && !youtubeAllows(port)) {
+                Diag.log("health: YouTube now asks this server to sign in -> next")
+                videoFails = 2
+            } else if (ok && rounds % 4 == 1) {
                 val bulk = bulkBytes(port)
                 Diag.log("health: ${bulk / 1024} KB of 600 KB in 10 s")
                 videoFails = if (bulk >= 400_000) 0 else videoFails + 1
@@ -505,6 +516,37 @@ object Unblocker {
                 failOver()
             }
         }
+    }
+
+    /**
+     * Does YouTube serve ordinary songs through [port], or does it ask this
+     * server's IP to "sign in to confirm you're not a bot"? Most free
+     * servers are flagged; through them nothing plays.
+     */
+    private fun youtubeAllows(port: Int): Boolean {
+        val client = clientVia(port, 12)
+        for (id in TEST_VIDEO_IDS) {
+            val body =
+                """{"context":{"client":{"clientName":"ANDROID_VR","clientVersion":"1.61.48","androidSdkVersion":32,""" +
+                    """"osName":"Android","osVersion":"12L","hl":"en","gl":"US"}},"videoId":"$id"}"""
+            val status =
+                runCatching {
+                    client.newCall(
+                        Request.Builder()
+                            .url("https://youtubei.googleapis.com/youtubei/v1/player?prettyPrint=false")
+                            .post(body.toRequestBody("application/json".toMediaType()))
+                            .build(),
+                    ).execute().use { r ->
+                        org.json.JSONObject(r.body!!.string()).optJSONObject("playabilityStatus")?.optString("status")
+                    }
+                }.getOrNull() ?: return false
+            when (status) {
+                "OK" -> return true
+                "LOGIN_REQUIRED" -> return false
+                else -> continue // that song is gone or blocked here: try the next
+            }
+        }
+        return false
     }
 
     /** Bytes of a 600 KB download through [port] within 10 s (a second host if the first gives nothing). */

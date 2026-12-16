@@ -234,6 +234,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
@@ -760,6 +761,16 @@ class MusicService :
 
         // Collecting this flow activates the internal map that updates lyricsProviders in LyricsHelper
         lyricsHelper.preferred.collectLatest(scope) {}
+
+        // JixOne: a new no-filter server means stream addresses resolved
+        // through the old one no longer work (YouTube ties them to its IP).
+        // Forget them, and retry a song that failed meanwhile.
+        scope.launch {
+            com.metrolist.music.unblock.Unblocker.serverChanges.drop(1).collect {
+                songUrlCache.invalidateAll()
+                if (player.playerError != null && player.currentMediaItem != null) player.prepare()
+            }
+        }
 
         // 4. Watch for EQ profile changes
         scope.launch {

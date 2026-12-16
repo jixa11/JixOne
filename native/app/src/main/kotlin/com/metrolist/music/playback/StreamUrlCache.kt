@@ -115,6 +115,14 @@ internal class StreamUrlCache(
         }
     }
 
+    /** Drops every entry (stream addresses are tied to the IP that resolved them). */
+    fun invalidateAll() {
+        synchronized(entries) {
+            entries.keys.toList().forEach(::advanceGeneration)
+            entries.clear()
+        }
+    }
+
     private fun advanceGeneration(mediaId: String) {
         generations[mediaId] = (generations[mediaId] ?: 0L) + 1L
     }

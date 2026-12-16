@@ -70,9 +70,23 @@ object Unblocker {
     private val _state = MutableStateFlow<State>(State.Off)
     val state: StateFlow<State> = _state
 
-    /** Local SOCKS port all app traffic goes through; 0 = direct. */
+    /** Xray port of the server in use; 0 = direct. App traffic reaches it through [SocksRelay]. */
     @Volatile
     private var activePort = 0
+        set(value) {
+            if (field != value) lastSwitch = System.currentTimeMillis()
+            field = value
+            SocksRelay.switchTo(value)
+            if (value > 0) _serverChanges.value = _serverChanges.value + 1
+        }
+
+    @Volatile
+    private var lastSwitch = 0L
+
+    private val _serverChanges = MutableStateFlow(0L)
+
+    /** Ticks when the server changes: stream addresses resolved before are tied to the old server's IP. */
+    val serverChanges: StateFlow<Long> = _serverChanges
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var job: Job? = null
@@ -121,7 +135,7 @@ object Unblocker {
                     val port = activePort
                     val host = uri?.host.orEmpty()
                     return if (port > 0 && host != "127.0.0.1" && host != "localhost") {
-                        listOf(Proxy(Proxy.Type.SOCKS, InetSocketAddress("127.0.0.1", port)))
+                        listOf(Proxy(Proxy.Type.SOCKS, InetSocketAddress("127.0.0.1", SocksRelay.port)))
                     } else {
                         runCatching { fallback?.select(uri) }.getOrNull() ?: listOf(Proxy.NO_PROXY)
                     }
@@ -193,7 +207,8 @@ object Unblocker {
             is State.Direct -> if (mode == Mode.AUTO) restart()
             is State.Connected -> {
                 val now = System.currentTimeMillis()
-                if (now - lastFailOver < 20_000) return
+                // Errors right after a switch are the cut connections, not the server.
+                if (now - lastFailOver < 20_000 || now - lastSwitch < 15_000) return
                 lastFailOver = now
                 val current = job
                 job =
@@ -215,7 +230,7 @@ object Unblocker {
     private suspend fun connect(exclude: Set<ProxyServer>) {
         val known = loadGood()
         val list = loadServers()
-        val candidates = (known + list).distinct().filterNot { it in exclude }
+        val candidates = (known + list.sortedBy { regionRank(it.name) }).distinct().filterNot { it in exclude }
         if (candidates.isEmpty()) {
             _state.value = State.Failed
             return
@@ -237,6 +252,16 @@ object Unblocker {
     }
 
     /** Starts one Xray with every server of [batch] on its own port and keeps the first that really plays. */
+    /**
+     * YouTube Music is fully available, and plays most reliably, from the
+     * US; then other big YouTube Music markets. Names carry a flag emoji.
+     */
+    private fun regionRank(name: String): Int {
+        val order = listOf("🇺🇸", "🇨🇦", "🇬🇧", "🇩🇪", "🇳🇱", "🇫🇷", "🇸🇪", "🇫🇮", "🇯🇵", "🇸🇬")
+        val i = order.indexOfFirst { name.contains(it) }
+        return if (i >= 0) i else order.size
+    }
+
     private suspend fun tryBatch(batch: List<ProxyServer>): Boolean {
         stopCore()
         val (config, ports) = XrayConfig.build(batch) { freePort() }
@@ -260,11 +285,13 @@ object Unblocker {
             }.filterNotNull().sortedBy { it.third }
 
         // 2. The request test: does YouTube actually let us play through it?
-        for ((index, entry) in alive.withIndex()) {
+        // Region first (US plays best), then speed; a few per batch keeps the search short.
+        val ranked = alive.sortedWith(compareBy({ regionRank(it.first.name) }, { it.third }))
+        for ((index, entry) in ranked.take(8).withIndex()) {
             val (server, port, ping) = entry
             if (playsThrough(port)) {
                 activePort = port
-                backups = alive.drop(index + 1).map { it.first to it.second }
+                backups = ranked.drop(index + 1).map { it.first to it.second }
                 saveGood(server)
                 _state.value = State.Connected(server, ping)
                 return true
@@ -281,7 +308,7 @@ object Unblocker {
         val ok =
             // Generous: resolving through a slow free server (and the first
             // PO-token setup) can take a while; 1.1.0 gave up too early.
-            withTimeoutOrNull(70_000) {
+            withTimeoutOrNull(45_000) {
                 InnerTubeXPlayer.clearStreamClientFailures()
                 // First start behind the filter: the visitor id YouTube needs
                 // could not be fetched yet; get it through this server.

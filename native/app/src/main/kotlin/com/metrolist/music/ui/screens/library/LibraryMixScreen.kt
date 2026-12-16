@@ -909,57 +909,45 @@ private fun JixLibraryTile(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val shape = RoundedCornerShape(26.dp)
+    val shape = RoundedCornerShape(18.dp)
     val ink =
         run {
             val lum = colors.map { it.luminance() }.average().toFloat()
             if (lum > 0.45f) Color.Black else Color.White
         }
-    Box(
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
-            .height(104.dp)
-            .shadow(elevation = 10.dp, shape = shape, ambientColor = colors.first(), spotColor = colors.first())
+            .height(56.dp)
+            .shadow(elevation = 6.dp, shape = shape, ambientColor = colors.first(), spotColor = colors.first())
             .clip(shape)
             .background(Brush.linearGradient(colors))
-            .clickable(onClick = onClick),
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp),
     ) {
-        Icon(
-            painter = painterResource(icon),
-            contentDescription = null,
-            tint = ink.copy(alpha = 0.22f),
+        Box(
+            contentAlignment = Alignment.Center,
             modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .offset(x = 14.dp, y = 16.dp)
-                .size(92.dp),
-        )
-        Column(
-            verticalArrangement = Arrangement.SpaceBetween,
-            modifier = Modifier.fillMaxSize().padding(16.dp),
+                .size(32.dp)
+                .clip(CircleShape)
+                .background(ink.copy(alpha = 0.18f)),
         ) {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .size(38.dp)
-                    .clip(CircleShape)
-                    .background(ink.copy(alpha = 0.18f)),
-            ) {
-                Icon(
-                    painter = painterResource(icon),
-                    contentDescription = null,
-                    tint = ink,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
-            Text(
-                text = label,
-                fontSize = 16.sp,
-                lineHeight = 19.sp,
-                fontWeight = FontWeight.ExtraBold,
-                color = ink,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+            Icon(
+                painter = painterResource(icon),
+                contentDescription = null,
+                tint = ink,
+                modifier = Modifier.size(17.dp),
             )
         }
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text = label,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.ExtraBold,
+            color = ink,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -976,7 +964,7 @@ private fun JixLibraryPill(
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
-            .height(46.dp)
+            .height(38.dp)
             .clip(shape)
             .background(
                 if (highlighted) scheme.primary.copy(alpha = 0.18f) else scheme.surfaceContainerHigh,
@@ -987,12 +975,12 @@ private fun JixLibraryPill(
                 shape,
             )
             .clickable(onClick = onClick)
-            .padding(start = 6.dp, end = 16.dp),
+            .padding(start = 5.dp, end = 14.dp),
     ) {
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
-                .size(34.dp)
+                .size(28.dp)
                 .clip(CircleShape)
                 .background(scheme.primary.copy(alpha = 0.20f)),
         ) {

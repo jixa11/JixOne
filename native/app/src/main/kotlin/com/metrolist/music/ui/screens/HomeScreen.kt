@@ -484,7 +484,7 @@ fun HomeScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 4.dp),
+                            .padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 2.dp),
                     ) {
                         Text(
                             text = stringResource(greetingRes).uppercase(),
@@ -500,7 +500,7 @@ fun HomeScreen(
                                 stringResource(R.string.explore)
                             },
                             style = TextStyle(
-                                fontSize = 34.sp,
+                                fontSize = 26.sp,
                                 fontWeight = FontWeight.Black,
                             ),
                             color = MaterialTheme.colorScheme.onSurface,

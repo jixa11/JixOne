@@ -55,6 +55,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
@@ -188,7 +189,7 @@ fun JixSectionHeader(
             modifier
                 .fillMaxWidth()
                 .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-                .padding(start = 20.dp, end = 16.dp, top = 22.dp, bottom = 10.dp),
+                .padding(start = 18.dp, end = 16.dp, top = 16.dp, bottom = 8.dp),
     ) {
         if (thumbnailUrl != null) {
             AsyncImage(
@@ -197,7 +198,7 @@ fun JixSectionHeader(
                 contentScale = ContentScale.Crop,
                 modifier =
                     Modifier
-                        .size(46.dp)
+                        .size(38.dp)
                         .border(2.dp, jixAccentBrush(), CircleShape)
                         .padding(4.dp)
                         .clip(CircleShape),
@@ -206,7 +207,7 @@ fun JixSectionHeader(
             Box(
                 Modifier
                     .width(5.dp)
-                    .height(34.dp)
+                    .height(26.dp)
                     .clip(RoundedCornerShape(3.dp))
                     .background(jixAccentBrush()),
             )
@@ -226,7 +227,7 @@ fun JixSectionHeader(
             }
             Text(
                 text = title,
-                fontSize = 21.sp,
+                fontSize = 18.sp,
                 fontWeight = FontWeight.ExtraBold,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
@@ -259,7 +260,7 @@ fun JixArtistBubble(
     name: String,
     imageUrl: String?,
     modifier: Modifier = Modifier,
-    size: Dp = 92.dp,
+    size: Dp = 74.dp,
 ) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -272,8 +273,8 @@ fun JixArtistBubble(
             modifier =
                 Modifier
                     .size(size)
-                    .border(3.dp, jixAccentBrush(), CircleShape)
-                    .padding(6.dp)
+                    .border(2.dp, jixAccentBrush(), CircleShape)
+                    .padding(4.dp)
                     .clip(CircleShape)
                     .background(MaterialTheme.colorScheme.surfaceContainerHighest),
         )
@@ -313,7 +314,7 @@ fun JixMediaCard(
     isActive: Boolean,
     isPlaying: Boolean,
     modifier: Modifier = Modifier,
-    width: Dp = 132.dp,
+    width: Dp = 112.dp,
 ) {
     if (item is ArtistItem) {
         JixArtistBubble(
@@ -439,16 +440,16 @@ fun JixHeroCard(
                 .shadow(elevation = 6.dp, shape = shape, ambientColor = glow, spotColor = glow)
                 .clip(shape)
                 .background(jixAccentBrush())
-                .clickable(onClick = onPlay),
+                .clickable(onClick = onPlay)
+                // Decorative glow circle, drawn so it does not stretch the card.
+                .drawBehind {
+                    drawCircle(
+                        color = Color.White.copy(alpha = 0.12f),
+                        radius = 50.dp.toPx(),
+                        center = androidx.compose.ui.geometry.Offset(size.width - 10.dp.toPx(), 0f),
+                    )
+                },
     ) {
-        Box(
-            Modifier
-                .align(Alignment.TopEnd)
-                .offset(x = 40.dp, y = (-50).dp)
-                .size(100.dp)
-                .clip(CircleShape)
-                .background(Color.White.copy(alpha = 0.12f)),
-        )
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
@@ -787,8 +788,8 @@ fun JixPlaylistCard(
         modifier =
             modifier
                 .padding(horizontal = 6.dp, vertical = 4.dp)
-                .width(140.dp)
-                .height(172.dp)
+                .width(118.dp)
+                .height(146.dp)
                 .clip(shape)
                 .background(jixAccentBrush())
                 .clickable(onClick = onPlay),

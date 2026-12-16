@@ -352,8 +352,18 @@ object Unblocker {
             }.filterNotNull()
 
         // 2. The request test: does YouTube actually let us play through it?
+        // 2. In parallel: does a real 600 KB download get through (≥400 KB in
+        // 10 s)? Most free servers that answer small requests stall here;
+        // dropping them now spares the slow one-by-one song test (which took
+        // minutes when it had to go through them).
+        val bulkGate = Semaphore(12)
+        val strong =
+            coroutineScopeAsync(alive) { entry ->
+                bulkGate.withPermit { entry.takeIf { bulkBytes(it.second) >= 400_000 } }
+            }.filterNotNull()
+        Diag.log("batch: ${strong.size} of ${alive.size} download 600 KB")
         // List order (community-ranked) first; a few per batch keeps the search short.
-        val ranked = alive
+        val ranked = strong
         Diag.log("batch ${batch.size}: ${alive.size} answer; trying ${ranked.take(5).joinToString { "${it.first.name.trim()} ${it.third}ms" }}")
         for ((index, entry) in ranked.take(5).withIndex()) {
             val (server, port, ping) = entry
@@ -497,12 +507,16 @@ object Unblocker {
         }
     }
 
-    /** Bytes of a 600 KB download through [port] within 10 s. */
-    private fun bulkBytes(port: Int): Long {
+    /** Bytes of a 600 KB download through [port] within 10 s (a second host if the first gives nothing). */
+    private fun bulkBytes(port: Int): Long =
+        bulkBytes(port, "https://speed.cloudflare.com/__down?bytes=600000").takeIf { it > 0 }
+            ?: bulkBytes(port, "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js")
+
+    private fun bulkBytes(port: Int, url: String): Long {
         var total = 0L
         runCatching {
             clientVia(port, 10).newBuilder().readTimeout(8, TimeUnit.SECONDS).build()
-                .newCall(Request.Builder().url("https://speed.cloudflare.com/__down?bytes=600000").build()).execute().use { r ->
+                .newCall(Request.Builder().url(url).build()).execute().use { r ->
                     val input = r.body?.byteStream() ?: return@use
                     val buffer = ByteArray(16 * 1024)
                     while (total < 600_000) {

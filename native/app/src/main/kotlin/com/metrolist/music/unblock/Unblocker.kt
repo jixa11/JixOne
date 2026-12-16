@@ -99,6 +99,9 @@ object Unblocker {
 
     private const val TEST_VIDEO_ID = "dQw4w9WgXcQ"
     private const val BATCH_SIZE = 40
+
+    /** A YouTube video server (googlevideo), as Derafsh probes it. */
+    private const val VIDEO_PROBE = "https://rr1---sn-4g5ednsz.googlevideo.com/generate_204"
     private const val LIST_MAX_AGE_MS = 3 * 60 * 60 * 1000L
     private val MIRRORS =
         listOf(
@@ -290,13 +293,23 @@ object Unblocker {
     private suspend fun connect(exclude: Set<ProxyServer>) {
         val known = loadGood()
         val list = loadServers()
+        // Derafsh's list is already ordered by what works inside Iran; on top,
+        // the community reports say which servers worked (or kept failing)
+        // for other users on this same internet (ISP).
+        val (goodKeys, badKeys) = networkHints()
+        val byKey = list.associateBy { keyOf(it) }
+        val communityGood = goodKeys.mapNotNull { byKey[it] }
         val candidates =
-            (known + list.sortedBy { regionRank(it.name) }).distinct().filterNot { it in exclude || it in badServers }
+            (known + communityGood + list).distinct()
+                .filterNot { it in exclude || it in badServers || keyOf(it) in badKeys }
         if (candidates.isEmpty()) {
             _state.value = State.Failed
             return
         }
-        Diag.log("search: ${candidates.size} candidates (${known.size} known good, ${badServers.size} bad skipped)")
+        Diag.log(
+            "search: ${candidates.size} candidates (${known.size} worked here before, ${communityGood.size} worked for others on " +
+                "$networkKey, ${badKeys.size} reported bad, ${badServers.size} failed this session)",
+        )
         var tested = 0
         _state.value = State.Searching(0, candidates.size)
         for (batch in candidates.chunked(BATCH_SIZE)) {
@@ -314,16 +327,6 @@ object Unblocker {
     }
 
     /** Starts one Xray with every server of [batch] on its own port and keeps the first that really plays. */
-    /**
-     * YouTube Music is fully available, and plays most reliably, from the
-     * US; then other big YouTube Music markets. Names carry a flag emoji.
-     */
-    private fun regionRank(name: String): Int {
-        val order = listOf("🇺🇸", "🇨🇦", "🇬🇧", "🇩🇪", "🇳🇱", "🇫🇷", "🇸🇪", "🇫🇮", "🇯🇵", "🇸🇬")
-        val i = order.indexOfFirst { name.contains(it) }
-        return if (i >= 0) i else order.size
-    }
-
     private suspend fun tryBatch(batch: List<ProxyServer>): Boolean {
         stopCore()
         val (config, ports) = XrayConfig.build(batch) { freePort() }
@@ -339,16 +342,18 @@ object Unblocker {
                     val start = System.nanoTime()
                     val ok =
                         runCatching {
-                            clientVia(port).newCall(Request.Builder().url("https://www.youtube.com/generate_204").build())
+                            // YouTube's video servers themselves: many free servers open
+                            // youtube.com but block googlevideo, where the audio comes from.
+                            clientVia(port).newCall(Request.Builder().url(VIDEO_PROBE).build())
                                 .execute().use { it.code == 204 }
                         }.getOrDefault(false)
                     if (ok) Triple(server, port, (System.nanoTime() - start) / 1_000_000) else null
                 }
-            }.filterNotNull().sortedBy { it.third }
+            }.filterNotNull()
 
         // 2. The request test: does YouTube actually let us play through it?
-        // Region first (US plays best), then speed; a few per batch keeps the search short.
-        val ranked = alive.sortedWith(compareBy({ regionRank(it.first.name) }, { it.third }))
+        // List order (community-ranked) first; a few per batch keeps the search short.
+        val ranked = alive
         Diag.log("batch ${batch.size}: ${alive.size} answer; trying ${ranked.take(5).joinToString { "${it.first.name.trim()} ${it.third}ms" }}")
         for ((index, entry) in ranked.take(5).withIndex()) {
             val (server, port, ping) = entry
@@ -371,7 +376,7 @@ object Unblocker {
         val ok =
             // Generous: resolving through a slow free server (and the first
             // PO-token setup) can take a while; 1.1.0 gave up too early.
-            withTimeoutOrNull(30_000) {
+            withTimeoutOrNull(40_000) {
                 InnerTubeXPlayer.clearStreamClientFailures()
                 // First start behind the filter: the visitor id YouTube needs
                 // could not be fetched yet; get it through this server.
@@ -396,20 +401,24 @@ object Unblocker {
                             .connectTimeout(15, TimeUnit.SECONDS).readTimeout(15, TimeUnit.SECONDS)
                             .callTimeout(25, TimeUnit.SECONDS).build()
                     } else {
-                        clientVia(port, 25).newBuilder().readTimeout(15, TimeUnit.SECONDS).build()
+                        clientVia(port, 25).newBuilder().readTimeout(8, TimeUnit.SECONDS).build()
                     }
                 // "Connected" must mean "it keeps playing", not just "it
                 // starts": YouTube can serve the first seconds and then
                 // refuse the rest. So fetch the start, then a piece well
                 // past it (where a seek or the rest of the song would be).
                 val length = data.format.contentLength ?: 0L
+                // Many free servers stop for good after a few hundred KB
+                // (Derafsh measured ~365 KB on phones in Iran): a song then
+                // starts and dies. So pull 700 KB in one go (500 KB must
+                // arrive), then a piece from the middle (a seek).
                 val pieces =
                     buildList {
-                        add(0L to 65_536)
-                        if (length > 2_000_000) add(length / 2 to 131_072)
-                        else if (length > 400_000) add(length - 140_000 to 131_072)
+                        val first = if (length > 0) minOf(720_000L, length).toInt() else 720_000
+                        add(Triple(0L, first, minOf(500_000, first * 7 / 10)))
+                        if (length > 2_000_000) add(Triple(length / 2, 131_072, 65_536))
                     }
-                pieces.all { (from, size) ->
+                pieces.all { (from, size, need) ->
                     val request =
                         Request.Builder().url(data.streamUrl).apply {
                             data.streamHeaders.forEach { (k, v) -> header(k, v) }
@@ -432,7 +441,7 @@ object Unblocker {
                                 read += n
                             }
                             Diag.log("  port $port range $from: HTTP ${r.code} ${read}B in ${System.currentTimeMillis() - started}ms")
-                            read >= size / 2
+                            read >= need
                         }
                     }.onFailure { Diag.log("  port $port range $from failed: ${Diag.describe(it)}") }
                         .getOrDefault(false)
@@ -459,19 +468,51 @@ object Unblocker {
     /** While connected: if the server stops answering, move to a backup, else search again. */
     private suspend fun watchHealth() {
         var failures = 0
+        var videoFails = 0
+        var rounds = 0
         while (currentCoroutineContext().isActive && _state.value is State.Connected) {
-            delay(45_000)
+            delay(30_000)
+            rounds++
             val port = activePort.takeIf { it > 0 } ?: return
+            // Every 30 s: does googlevideo answer? Every 2 min: does a real
+            // 600 KB download get through? (Servers that answer small
+            // requests but stall big downloads look alive and play nothing.)
             val ok =
                 runCatching {
-                    clientVia(port).newCall(Request.Builder().url("https://www.youtube.com/generate_204").build()).execute().use { it.code == 204 }
+                    clientVia(port).newCall(Request.Builder().url(VIDEO_PROBE).build()).execute().use { it.code == 204 }
                 }.getOrDefault(false)
             failures = if (ok) 0 else failures + 1
-            if (failures >= 2) {
+            if (ok && rounds % 4 == 1) {
+                val bulk = bulkBytes(port)
+                Diag.log("health: ${bulk / 1024} KB of 600 KB in 10 s")
+                videoFails = if (bulk >= 400_000) 0 else videoFails + 1
+            }
+            if (failures >= 2 || videoFails >= 2) {
+                Diag.log("health: server stopped working (ping fails=$failures, download fails=$videoFails) -> next")
                 failures = 0
+                videoFails = 0
+                badServers += (_state.value as? State.Connected)?.server ?: continue
                 failOver()
             }
         }
+    }
+
+    /** Bytes of a 600 KB download through [port] within 10 s. */
+    private fun bulkBytes(port: Int): Long {
+        var total = 0L
+        runCatching {
+            clientVia(port, 10).newBuilder().readTimeout(8, TimeUnit.SECONDS).build()
+                .newCall(Request.Builder().url("https://speed.cloudflare.com/__down?bytes=600000").build()).execute().use { r ->
+                    val input = r.body?.byteStream() ?: return@use
+                    val buffer = ByteArray(16 * 1024)
+                    while (total < 600_000) {
+                        val n = input.read(buffer)
+                        if (n < 0) break
+                        total += n
+                    }
+                }
+        }
+        return total
     }
 
     private fun watchNetwork() {
@@ -539,6 +580,66 @@ object Unblocker {
     private fun saveGood(server: ProxyServer) {
         val list = (listOf(server) + loadGood()).distinct().take(10)
         File(dir, "good.txt").writeText(list.joinToString("\n") { it.link })
+    }
+
+    /** The internet (ISP) the phone is on, e.g. "AS44244" (Irancell); "unknown" if not found. */
+    @Volatile
+    private var networkKey = "unknown"
+
+    /** Derafsh's key of a server: sha1 of the link up to "#", 16 hex digits (NetworkHistory.KeyOf). */
+    private fun keyOf(server: ProxyServer): String {
+        val body = server.link.substringBefore('#').trim()
+        val digest = java.security.MessageDigest.getInstance("SHA-1").digest(body.toByteArray())
+        return digest.joinToString("") { "%02X".format(it) }.take(16)
+    }
+
+    /**
+     * Which servers worked (good, best first) and which kept failing (bad)
+     * for other Derafsh users on this same ISP (derafsh_networks.json, MIT).
+     */
+    private fun networkHints(): Pair<List<String>, Set<String>> {
+        detectNetwork()
+        val cache = File(dir, "networks.json")
+        if (!cache.exists() || System.currentTimeMillis() - cache.lastModified() > LIST_MAX_AGE_MS) {
+            MIRRORS.firstNotNullOfOrNull { url ->
+                runCatching {
+                    directClient.newCall(Request.Builder().url(url.replace("derafsh_servers.txt", "derafsh_networks.json")).build())
+                        .execute().use { r -> r.body?.string()?.takeIf { r.isSuccessful && it.startsWith("{") } }
+                }.getOrNull()
+            }?.let { cache.writeText(it) }
+        }
+        return runCatching {
+            val text =
+                cache.takeIf { it.exists() }?.readText()
+                    ?: appContext.assets.open("derafsh_networks.json").bufferedReader().readText()
+            val net = org.json.JSONObject(text).optJSONObject(networkKey) ?: return@runCatching emptyList<String>() to emptySet()
+            val good = net.optJSONArray("good")
+            val bad = net.optJSONArray("bad")
+            List(good?.length() ?: 0) { good!!.getString(it) } to (0 until (bad?.length() ?: 0)).map { bad!!.getString(it) }.toSet()
+        }.getOrDefault(emptyList<String>() to emptySet())
+    }
+
+    /** Looks up the ISP directly (not through a server), like Derafsh: ipwho.is, then api.ip.sb. */
+    private fun detectNetwork() {
+        val asn =
+            runCatching {
+                directClient.newCall(Request.Builder().url("https://ipwho.is/?fields=connection").build()).execute().use { r ->
+                    org.json.JSONObject(r.body!!.string()).optJSONObject("connection")?.optLong("asn") ?: 0L
+                }
+            }.getOrDefault(0L).takeIf { it > 0 }
+                ?: runCatching {
+                    directClient.newCall(Request.Builder().url("https://api.ip.sb/geoip").build()).execute().use { r ->
+                        org.json.JSONObject(r.body!!.string()).optLong("asn")
+                    }
+                }.getOrDefault(0L)
+        val prefs = appContext.getSharedPreferences("unblock", Context.MODE_PRIVATE)
+        networkKey =
+            if (asn > 0) {
+                "AS$asn".also { prefs.edit().putString("network", it).apply() }
+            } else {
+                prefs.getString("network", "unknown") ?: "unknown"
+            }
+        Diag.log("network: $networkKey")
     }
 
     private fun freePort(): Int = ServerSocket(0).use { it.localPort }

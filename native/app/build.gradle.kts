@@ -108,6 +108,11 @@ val fetchDerafshList =
                     target.writeText(text)
                 }
             }.onFailure { println("Derafsh list not downloaded: ${it.message}") }
+            // Which servers worked on which Iranian ISP (community reports).
+            runCatching {
+                val text = URI("https://raw.githubusercontent.com/Mehinator/Derafsh/main/derafsh_networks.json").toURL().readText()
+                if (text.startsWith("{")) outDir.get().file("derafsh_networks.json").asFile.writeText(text)
+            }.onFailure { println("Derafsh networks not downloaded: ${it.message}") }
         }
     }
 

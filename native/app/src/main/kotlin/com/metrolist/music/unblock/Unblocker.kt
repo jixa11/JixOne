@@ -102,9 +102,9 @@ object Unblocker {
     var mode: Mode = Mode.AUTO
         private set
 
-    // An ordinary song: the famous "dQw4w9WgXcQ" is exempt from YouTube's bot
+    // Ordinary songs: the famous "dQw4w9WgXcQ" is exempt from YouTube's bot
     // check, so it passed on servers through which nothing else played.
-    private const val TEST_VIDEO_ID = "kJQP7kiw5Fk"
+    private val TEST_VIDEO_IDS = listOf("kJQP7kiw5Fk", "60ItHLz5WEA")
     private const val BATCH_SIZE = 120
 
     /** A YouTube video server (googlevideo), as Derafsh probes it. */
@@ -414,13 +414,16 @@ object Unblocker {
                     com.metrolist.innertube.YouTube.visitorData().getOrNull()?.let { com.metrolist.innertube.YouTube.visitorData = it }
                 }
                 val cm = appContext.getSystemService<ConnectivityManager>() ?: return@withTimeoutOrNull false
+                // A song can be blocked in the server's country: then try another.
                 val data =
-                    InnerTubeXPlayer.playerResponseForPlayback(
-                        videoId = TEST_VIDEO_ID,
-                        audioQuality = AudioQuality.AUTO,
-                        connectivityManager = cm,
-                    ).onFailure { Diag.log("  port $port resolve failed: ${Diag.describe(it)}") }
-                        .getOrNull() ?: return@withTimeoutOrNull false
+                    TEST_VIDEO_IDS.firstNotNullOfOrNull { id ->
+                        InnerTubeXPlayer.playerResponseForPlayback(
+                            videoId = id,
+                            audioQuality = AudioQuality.AUTO,
+                            connectivityManager = cm,
+                        ).onFailure { Diag.log("  port $port resolve $id failed: ${Diag.describe(it)}") }
+                            .getOrNull()
+                    } ?: return@withTimeoutOrNull false
                 Diag.log(
                     "  port $port resolved: client=${data.streamClient} itag=${data.format.itag} len=${data.format.contentLength} " +
                         "bounded=${data.requireBoundedRange} chunk=${data.rangeChunkSizeBytes} host=${runCatching { java.net.URI(data.streamUrl).host }.getOrNull()}",

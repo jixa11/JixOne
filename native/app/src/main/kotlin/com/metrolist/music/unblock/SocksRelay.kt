@@ -37,7 +37,9 @@ internal object SocksRelay {
             pool.execute {
                 while (!s.isClosed) {
                     val client = runCatching { s.accept() }.getOrNull() ?: continue
-                    pool.execute { serve(client) }
+                    // A switch can close the sockets at any point: an uncaught
+                    // "Socket is closed" on a relay thread would kill the app.
+                    pool.execute { runCatching { serve(client) }.onFailure { runCatching { client.close() } } }
                 }
             }
             return s.localPort
@@ -70,8 +72,15 @@ internal object SocksRelay {
             close(client, upstream)
             return
         }
-        pool.execute { pump(upstream.getInputStream(), client.getOutputStream(), client, upstream) }
-        pump(client.getInputStream(), upstream.getOutputStream(), client, upstream)
+        try {
+            val down = upstream.getInputStream() to client.getOutputStream()
+            val up = client.getInputStream() to upstream.getOutputStream()
+            pool.execute { pump(down.first, down.second, client, upstream) }
+            pump(up.first, up.second, client, upstream)
+        } catch (_: java.io.IOException) {
+            // Closed by a switch in between.
+            close(client, upstream)
+        }
     }
 
     private fun pump(from: InputStream, to: OutputStream, a: Socket, b: Socket) {

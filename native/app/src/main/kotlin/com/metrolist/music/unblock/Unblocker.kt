@@ -373,14 +373,20 @@ object Unblocker {
             }
         probes.launch { jobs.forEach { it.join() }; fast.close() }
         var tried = 0
-        for (entry in fast) {
-            if (tried >= 4) break
+        val known = loadGood().toSet()
+        val waiting = mutableListOf<Triple<ProxyServer, Int, Long>>()
+        while (tried < 4) {
+            // Gather what arrives in ~2 s, then try servers that played here before first.
+            if (waiting.isEmpty()) waiting += fast.receiveCatching().getOrNull() ?: break
+            withTimeoutOrNull(2_000) { while (true) waiting += fast.receiveCatching().getOrNull() ?: break }
+            val entry = waiting.minWith(compareBy({ it.first !in known }, { it.third }))
+            waiting -= entry
             tried++
             val (server, port, ping) = entry
             if (playsThrough(port)) {
                 activePort = port
                 // The rest of the batch keeps being probed: every fast server joins the backups.
-                backups = generateSequence { fast.tryReceive().getOrNull() }.toList().map { it.first to it.second }
+                backups = (waiting + generateSequence { fast.tryReceive().getOrNull() }).map { it.first to it.second }
                 probing = probeJob
                 probes.launch {
                     for (more in fast) {
@@ -404,9 +410,9 @@ object Unblocker {
         val previous = activePort
         activePort = port
         val ok =
-            // Generous: resolving through a slow free server (and the first
-            // PO-token setup) can take a while; 1.1.0 gave up too early.
-            withTimeoutOrNull(40_000) {
+            // A server YouTube serves resolves in under 10 s; through refused ones the
+            // extractor tries client after client for 30 s, so stop well before.
+            withTimeoutOrNull(18_000) {
                 InnerTubeXPlayer.clearStreamClientFailures()
                 // First start behind the filter: the visitor id YouTube needs
                 // could not be fetched yet; get it through this server.

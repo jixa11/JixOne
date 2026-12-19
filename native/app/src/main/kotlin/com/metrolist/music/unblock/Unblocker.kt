@@ -296,7 +296,10 @@ object Unblocker {
 
     private fun directWorks(): Boolean =
         runCatching {
-            directClient.newCall(Request.Builder().url("https://www.youtube.com/generate_204").build()).execute().use { it.code == 204 }
+            // A working connection or VPN answers in well under a second; behind the
+            // filter this hangs, and every second here delays the search.
+            directClient.newBuilder().callTimeout(2_500, TimeUnit.MILLISECONDS).build()
+                .newCall(Request.Builder().url("https://www.youtube.com/generate_204").build()).execute().use { it.code == 204 }
         }.getOrDefault(false)
 
     private suspend fun connect(exclude: Set<ProxyServer>) {
@@ -377,9 +380,9 @@ object Unblocker {
         val known = loadGood().toSet()
         val waiting = mutableListOf<Triple<ProxyServer, Int, Long>>()
         while (tried < 4) {
-            // Gather what arrives in ~2 s, then try servers that played here before first.
+            // Gather what arrives in ~1 s, then try servers that played here before first.
             if (waiting.isEmpty()) waiting += fast.receiveCatching().getOrNull() ?: break
-            withTimeoutOrNull(2_000) { while (true) waiting += fast.receiveCatching().getOrNull() ?: break }
+            withTimeoutOrNull(1_000) { while (true) waiting += fast.receiveCatching().getOrNull() ?: break }
             val entry = waiting.minWith(compareBy({ it.first !in known }, { it.third }))
             waiting -= entry
             tried++

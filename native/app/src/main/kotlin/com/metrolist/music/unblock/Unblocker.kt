@@ -92,7 +92,12 @@ object Unblocker {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var job: Job? = null
     private var xray: XrayProcess? = null
+    /** Tested servers of the running core, ready to take over at once. */
+    @Volatile
     private var backups: List<Pair<ProxyServer, Int>> = emptyList()
+
+    /** The rest of the batch, still being probed after connecting: each fast one becomes a backup. */
+    private var probing: Job? = null
     private lateinit var appContext: Context
     var mode: Mode = Mode.AUTO
         private set
@@ -190,6 +195,8 @@ object Unblocker {
     }
 
     private fun stopCore() {
+        probing?.cancel()
+        probing = null
         activePort = 0
         xray?.stop()
         xray = null
@@ -340,8 +347,8 @@ object Unblocker {
         // timeouts, and the first one fast enough goes to the song test right
         // away instead of waiting for the slowest of the batch.
         val fast = kotlinx.coroutines.channels.Channel<Triple<ProxyServer, Int, Long>>(kotlinx.coroutines.channels.Channel.UNLIMITED)
-        val probing = SupervisorJob()
-        val probes = CoroutineScope(Dispatchers.IO + probing)
+        val probeJob = SupervisorJob()
+        val probes = CoroutineScope(Dispatchers.IO + probeJob)
         val gate = Semaphore(48)
         val jobs =
             ports.entries.map { (server, port) ->
@@ -371,15 +378,22 @@ object Unblocker {
             tried++
             val (server, port, ping) = entry
             if (playsThrough(port)) {
-                probing.cancel()
                 activePort = port
+                // The rest of the batch keeps being probed: every fast server joins the backups.
                 backups = generateSequence { fast.tryReceive().getOrNull() }.toList().map { it.first to it.second }
+                probing = probeJob
+                probes.launch {
+                    for (more in fast) {
+                        backups = backups + (more.first to more.second)
+                        Diag.log("backup added: ${more.first.name.trim()} (${backups.size} ready)")
+                    }
+                }
                 saveGood(server)
                 announce(server, ping)
                 return true
             }
         }
-        probing.cancel()
+        probeJob.cancel()
         Diag.log("batch ${batch.size}: tried $tried, none played")
         process.stop()
         xray = null
@@ -470,9 +484,12 @@ object Unblocker {
 
     /** Moves to the next backup that really plays; searches again if none does. */
     private suspend fun failOver() {
-        val next = backups.firstOrNull { (server, p) -> server !in badServers && playsThrough(p) }
+        // Backups were tested when found: a quick look that one still answers
+        // is enough to switch within seconds (a full song test took ~10 s each).
+        val next = backups.firstOrNull { (server, p) -> server !in badServers && answers(p) }
         if (next != null) {
-            backups = backups.dropWhile { it != next }.drop(1)
+            backups = backups.filter { it != next && it.first !in badServers }
+            Diag.log("fail-over to ${next.first.name.trim()} (${backups.size} backups left)")
             activePort = next.second
             saveGood(next.first)
             announce(next.first, 0)
@@ -481,24 +498,33 @@ object Unblocker {
         }
     }
 
+    /** Does googlevideo answer through [port] within 4 s? */
+    private fun answers(port: Int): Boolean =
+        runCatching {
+            clientVia(port, 4).newCall(Request.Builder().url(VIDEO_PROBE).build()).execute().use { it.code == 204 }
+        }.getOrDefault(false)
+
     /** While connected: if the server stops answering, move to a backup, else search again. */
     private suspend fun watchHealth() {
         var failures = 0
         var videoFails = 0
         var rounds = 0
         while (currentCoroutineContext().isActive && _state.value is State.Connected) {
-            delay(30_000)
+            delay(10_000)
             rounds++
             val port = activePort.takeIf { it > 0 } ?: return
-            // Every 30 s: does googlevideo answer? Every 2 min: does a real
+            // Every 10 s: does googlevideo answer? Every 2 min: does a real
             // 600 KB download get through? (Servers that answer small
             // requests but stall big downloads look alive and play nothing.)
-            val ok =
-                runCatching {
-                    clientVia(port).newCall(Request.Builder().url(VIDEO_PROBE).build()).execute().use { it.code == 204 }
-                }.getOrDefault(false)
+            val ok = answers(port)
             failures = if (ok) 0 else failures + 1
-            if (ok && rounds % 4 == 1) {
+            // Every minute: drop backups that died, so a fail-over never lands on one.
+            if (rounds % 6 == 0) {
+                val alive = coroutineScopeAsync(backups) { it.takeIf { (_, p) -> answers(p) } }.filterNotNull()
+                if (alive.size != backups.size) Diag.log("health: ${backups.size - alive.size} backups died, ${alive.size} ready")
+                backups = alive
+            }
+            if (ok && rounds % 12 == 1) {
                 val bulk = bulkBytes(port)
                 Diag.log("health: ${bulk / 1024} KB of 600 KB in 10 s")
                 videoFails = if (bulk >= 100_000) 0 else videoFails + 1

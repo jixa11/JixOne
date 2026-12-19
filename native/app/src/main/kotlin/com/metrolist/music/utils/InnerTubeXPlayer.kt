@@ -72,6 +72,8 @@ object InnerTubeXPlayer {
                     allowHls = false,
                     allowSabr = false,
                     allowBoundedRange = allowBoundedRange,
+                    // Last resort: a muxed 360p file plays when every audio client fails.
+                    allowProgressive = true,
                 )
             val excludedClients = failedStreamClients(videoId)
             val stream =

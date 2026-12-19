@@ -402,6 +402,8 @@ object Unblocker {
                 }
                 saveGood(server)
                 announce(server, ping)
+                // The one-time PO token and player setup, before the user presses play.
+                scope.launch { runCatching { InnerTubeXPlayer.prewarm() } }
                 return true
             }
         }
@@ -441,6 +443,9 @@ object Unblocker {
                             videoId = id,
                             audioQuality = AudioQuality.AUTO,
                             connectivityManager = cm,
+                            // Needs no PO token or player script, so the test is not
+                            // held up by the one-time setup (that took ~25 s cold).
+                            contentHints = com.metrolist.innertubex.extraction.ContentHints(playbackClientOverrideId = "IOS_PRODUCER"),
                         ).onFailure { Diag.log("  port $port resolve $id failed: ${Diag.describe(it)}") }
                             .getOrNull()
                     } ?: return@withTimeoutOrNull false
@@ -708,14 +713,17 @@ object Unblocker {
 
     /** Looks up the ISP directly (not through a server), like Derafsh: ipwho.is, then api.ip.sb. */
     private fun detectNetwork() {
+        // Short limits: this runs before the search starts (it took 6 s on mobile data);
+        // if both miss, the last known ISP is used.
+        val quick = directClient.newBuilder().callTimeout(3, TimeUnit.SECONDS).build()
         val asn =
             runCatching {
-                directClient.newCall(Request.Builder().url("https://ipwho.is/?fields=connection").build()).execute().use { r ->
+                quick.newCall(Request.Builder().url("https://ipwho.is/?fields=connection").build()).execute().use { r ->
                     org.json.JSONObject(r.body!!.string()).optJSONObject("connection")?.optLong("asn") ?: 0L
                 }
             }.getOrDefault(0L).takeIf { it > 0 }
                 ?: runCatching {
-                    directClient.newCall(Request.Builder().url("https://api.ip.sb/geoip").build()).execute().use { r ->
+                    quick.newCall(Request.Builder().url("https://api.ip.sb/geoip").build()).execute().use { r ->
                         org.json.JSONObject(r.body!!.string()).optLong("asn")
                     }
                 }.getOrDefault(0L)

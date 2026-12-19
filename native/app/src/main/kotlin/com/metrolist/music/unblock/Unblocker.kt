@@ -310,7 +310,7 @@ object Unblocker {
         val communityGood = goodKeys.mapNotNull { byKey[it] }
         val candidates =
             (known + communityGood + list).distinct()
-                .filterNot { it in exclude || it in badServers || keyOf(it) in badKeys }
+                .filterNot { it in exclude || it in badServers || keyOf(it) in badKeys || (it !in known && it.link in recentFailures()) }
         if (candidates.isEmpty()) {
             _state.value = State.Failed
             return
@@ -321,7 +321,11 @@ object Unblocker {
         )
         var tested = 0
         _state.value = State.Searching(0, candidates.size)
-        for (batch in candidates.chunked(BATCH_SIZE)) {
+        // Servers that played here before get a round of their own first: in a
+        // crowd of 120 on slow mobile data they can miss the probe window.
+        val (mine, rest) = candidates.partition { it in known }
+        val batches = listOf(mine).filter { it.isNotEmpty() } + rest.chunked(BATCH_SIZE)
+        for (batch in batches) {
             if (!currentCoroutineContext().isActive) return
             if (tryBatch(batch)) {
                 // Refresh the list through the working server for next time.
@@ -357,11 +361,8 @@ object Unblocker {
                         val start = System.nanoTime()
                         // YouTube's video servers themselves: many free servers open
                         // youtube.com but block googlevideo, where the audio comes from.
-                        val ok =
-                            runCatching {
-                                clientVia(port, 5).newCall(Request.Builder().url(VIDEO_PROBE).build())
-                                    .execute().use { it.code == 204 }
-                            }.getOrDefault(false)
+                        // Xray may still be opening its ports: a quick refusal gets one retry.
+                        val ok = answers(port, 5) || (System.nanoTime() - start < 2_000_000_000L && run { delay(1_500); answers(port, 5) })
                         if (!ok) return@withPermit
                         val ping = (System.nanoTime() - start) / 1_000_000
                         // Many free servers answer small requests but stall on real downloads.
@@ -383,7 +384,11 @@ object Unblocker {
             waiting -= entry
             tried++
             val (server, port, ping) = entry
-            if (playsThrough(port)) {
+            if (!playsThrough(port)) {
+                rememberFailure(server)
+                continue
+            }
+            run {
                 activePort = port
                 // The rest of the batch keeps being probed: every fast server joins the backups.
                 backups = (waiting + generateSequence { fast.tryReceive().getOrNull() }).map { it.first to it.second }
@@ -507,10 +512,10 @@ object Unblocker {
         }
     }
 
-    /** Does googlevideo answer through [port] within 4 s? */
-    private fun answers(port: Int): Boolean =
+    /** Does googlevideo answer through [port] within [timeoutSec]? */
+    private fun answers(port: Int, timeoutSec: Long = 4): Boolean =
         runCatching {
-            clientVia(port, 4).newCall(Request.Builder().url(VIDEO_PROBE).build()).execute().use { it.code == 204 }
+            clientVia(port, timeoutSec).newCall(Request.Builder().url(VIDEO_PROBE).build()).execute().use { it.code == 204 }
         }.getOrDefault(false)
 
     /** While connected: if the server stops answering, move to a backup, else search again. */
@@ -623,6 +628,23 @@ object Unblocker {
         }
 
     /** Servers that worked before, newest first: they are tried first next time. */
+    /** Servers that failed the song test in the last 6 h: YouTube refuses them, skip them for a while. */
+    private fun recentFailures(): Set<String> {
+        val cutoff = System.currentTimeMillis() - 6 * 60 * 60 * 1000L
+        return File(dir, "failed.txt").takeIf { it.exists() }?.readLines().orEmpty()
+            .mapNotNull { line -> line.split(' ', limit = 2).takeIf { it.size == 2 && (it[0].toLongOrNull() ?: 0) > cutoff }?.get(1) }
+            .toSet()
+    }
+
+    private fun rememberFailure(server: ProxyServer) {
+        runCatching {
+            val cutoff = System.currentTimeMillis() - 6 * 60 * 60 * 1000L
+            val kept = File(dir, "failed.txt").takeIf { it.exists() }?.readLines().orEmpty()
+                .filter { (it.substringBefore(' ').toLongOrNull() ?: 0) > cutoff }.takeLast(300)
+            File(dir, "failed.txt").writeText((kept + "${System.currentTimeMillis()} ${server.link}").joinToString("\n"))
+        }
+    }
+
     private fun loadGood(): List<ProxyServer> =
         File(dir, "good.txt").takeIf { it.exists() }?.readLines()?.filter { it.isNotBlank() }?.map(::ProxyServer).orEmpty()
 

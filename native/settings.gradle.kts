@@ -30,6 +30,8 @@ dependencyResolutionManagement {
                     includeModule("com.github.MetrolistGroup", "innertubex-desktop")
                 } else {
                     includeGroup("com.github.MetrolistGroup.innertubex")
+                    // innertubex's cipher engine; mirrors list its POM without the AAR.
+                    includeGroup("com.github.MetrolistGroup.quackjs")
                 }
             }
         }

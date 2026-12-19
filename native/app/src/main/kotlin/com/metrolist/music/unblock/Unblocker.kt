@@ -100,7 +100,7 @@ object Unblocker {
     // An ordinary song: the famous "dQw4w9WgXcQ" is exempt from YouTube's bot
     // check, so it passed on servers through which nothing else played.
     private const val TEST_VIDEO_ID = "kJQP7kiw5Fk"
-    private const val BATCH_SIZE = 40
+    private const val BATCH_SIZE = 120
 
     /** A YouTube video server (googlevideo), as Derafsh probes it. */
     private const val VIDEO_PROBE = "https://rr1---sn-4g5ednsz.googlevideo.com/generate_204"
@@ -336,48 +336,51 @@ object Unblocker {
         val process = XrayProcess.start(appContext, config, ports.values.first()) ?: return false
         xray = process
 
-        // 1. Does it connect at all, and how fast?
-        val gate = Semaphore(20)
-        val alive =
-            coroutineScopeAsync(ports.entries.toList()) { (server, port) ->
-                gate.withPermit {
-                    val start = System.nanoTime()
-                    val ok =
-                        runCatching {
-                            // YouTube's video servers themselves: many free servers open
-                            // youtube.com but block googlevideo, where the audio comes from.
-                            clientVia(port).newCall(Request.Builder().url(VIDEO_PROBE).build())
-                                .execute().use { it.code == 204 }
-                        }.getOrDefault(false)
-                    if (ok) Triple(server, port, (System.nanoTime() - start) / 1_000_000) else null
+        // Pipelined like Derafsh: every server is probed at once with short
+        // timeouts, and the first one fast enough goes to the song test right
+        // away instead of waiting for the slowest of the batch.
+        val fast = kotlinx.coroutines.channels.Channel<Triple<ProxyServer, Int, Long>>(kotlinx.coroutines.channels.Channel.UNLIMITED)
+        val probing = SupervisorJob()
+        val probes = CoroutineScope(Dispatchers.IO + probing)
+        val gate = Semaphore(48)
+        val jobs =
+            ports.entries.map { (server, port) ->
+                probes.launch {
+                    gate.withPermit {
+                        val start = System.nanoTime()
+                        // YouTube's video servers themselves: many free servers open
+                        // youtube.com but block googlevideo, where the audio comes from.
+                        val ok =
+                            runCatching {
+                                clientVia(port, 5).newCall(Request.Builder().url(VIDEO_PROBE).build())
+                                    .execute().use { it.code == 204 }
+                            }.getOrDefault(false)
+                        if (!ok) return@withPermit
+                        val ping = (System.nanoTime() - start) / 1_000_000
+                        // Many free servers answer small requests but stall on real downloads.
+                        val bytes = bulkBytes(port)
+                        Diag.log("  ${server.name.trim()}: ${ping}ms, ${bytes / 1024} KB")
+                        if (bytes >= 150_000) fast.send(Triple(server, port, ping))
+                    }
                 }
-            }.filterNotNull()
-
-        // 2. In parallel: how much of a 600 KB download gets through in 10 s?
-        // Servers that stall get dropped; the fastest few go to the real song
-        // test. (A fixed 400 KB bar dropped every server on slow mobile data,
-        // so nothing was even tried.)
-        val bulkGate = Semaphore(12)
-        val measured =
-            coroutineScopeAsync(alive) { entry ->
-                bulkGate.withPermit { entry to bulkBytes(entry.second) }
             }
-        Diag.log("batch speeds: ${measured.sortedByDescending { it.second }.joinToString { "${it.second / 1024}KB" }}")
-        val ranked =
-            measured.filter { it.second >= 100_000 }
-                .sortedByDescending { it.second }
-                .map { it.first }
-        Diag.log("batch ${batch.size}: ${alive.size} answer; trying ${ranked.take(3).joinToString { "${it.first.name.trim()} ${it.third}ms" }}")
-        for ((index, entry) in ranked.take(3).withIndex()) {
+        probes.launch { jobs.forEach { it.join() }; fast.close() }
+        var tried = 0
+        for (entry in fast) {
+            if (tried >= 4) break
+            tried++
             val (server, port, ping) = entry
             if (playsThrough(port)) {
+                probing.cancel()
                 activePort = port
-                backups = ranked.drop(index + 1).map { it.first to it.second }
+                backups = generateSequence { fast.tryReceive().getOrNull() }.toList().map { it.first to it.second }
                 saveGood(server)
                 announce(server, ping)
                 return true
             }
         }
+        probing.cancel()
+        Diag.log("batch ${batch.size}: tried $tried, none played")
         process.stop()
         xray = null
         return false

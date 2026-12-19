@@ -320,8 +320,8 @@ fun JixMediaCard(
         JixArtistBubble(
             name = item.title,
             imageUrl = item.thumbnail,
-            modifier = modifier.padding(horizontal = 6.dp),
-            size = 92.dp,
+            modifier = modifier.padding(horizontal = 4.dp),
+            size = 74.dp,
         )
         return
     }

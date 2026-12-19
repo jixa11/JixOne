@@ -353,20 +353,22 @@ object Unblocker {
                 }
             }.filterNotNull()
 
-        // 2. In parallel: does a real 600 KB download get through (≥400 KB in
-        // 10 s)? Most free servers that answer small requests stall here;
-        // dropping them now spares the slow one-by-one song test (which took
-        // minutes when it had to go through them).
+        // 2. In parallel: how much of a 600 KB download gets through in 10 s?
+        // Servers that stall get dropped; the fastest few go to the real song
+        // test. (A fixed 400 KB bar dropped every server on slow mobile data,
+        // so nothing was even tried.)
         val bulkGate = Semaphore(12)
-        val strong =
+        val measured =
             coroutineScopeAsync(alive) { entry ->
-                bulkGate.withPermit { entry.takeIf { bulkBytes(it.second) >= 400_000 } }
-            }.filterNotNull()
-        Diag.log("batch: ${strong.size} of ${alive.size} download 600 KB")
-        // List order (community-ranked) first; a few per batch keeps the search short.
-        val ranked = strong
-        Diag.log("batch ${batch.size}: ${alive.size} answer; trying ${ranked.take(5).joinToString { "${it.first.name.trim()} ${it.third}ms" }}")
-        for ((index, entry) in ranked.take(5).withIndex()) {
+                bulkGate.withPermit { entry to bulkBytes(entry.second) }
+            }
+        Diag.log("batch speeds: ${measured.sortedByDescending { it.second }.joinToString { "${it.second / 1024}KB" }}")
+        val ranked =
+            measured.filter { it.second >= 100_000 }
+                .sortedByDescending { it.second }
+                .map { it.first }
+        Diag.log("batch ${batch.size}: ${alive.size} answer; trying ${ranked.take(3).joinToString { "${it.first.name.trim()} ${it.third}ms" }}")
+        for ((index, entry) in ranked.take(3).withIndex()) {
             val (server, port, ping) = entry
             if (playsThrough(port)) {
                 activePort = port
@@ -496,7 +498,7 @@ object Unblocker {
             if (ok && rounds % 4 == 1) {
                 val bulk = bulkBytes(port)
                 Diag.log("health: ${bulk / 1024} KB of 600 KB in 10 s")
-                videoFails = if (bulk >= 400_000) 0 else videoFails + 1
+                videoFails = if (bulk >= 100_000) 0 else videoFails + 1
             }
             if (failures >= 2 || videoFails >= 2) {
                 Diag.log("health: server stopped working (ping fails=$failures, download fails=$videoFails) -> next")

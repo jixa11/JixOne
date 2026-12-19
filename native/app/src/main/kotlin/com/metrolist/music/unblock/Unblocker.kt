@@ -384,8 +384,9 @@ object Unblocker {
             waiting -= entry
             tried++
             val (server, port, ping) = entry
+            val coldStart = !warm
             if (!playsThrough(port)) {
-                rememberFailure(server)
+                if (!coldStart) rememberFailure(server)
                 continue
             }
             run {
@@ -411,13 +412,21 @@ object Unblocker {
         return false
     }
 
+    /**
+     * Has a song test finished in this process? The first one also sets up the
+     * PO token (WebView) and downloads and compiles YouTube's player, which on
+     * slow mobile data took over 18 s and failed good servers.
+     */
+    @Volatile
+    private var warm = false
+
     private suspend fun playsThrough(port: Int): Boolean {
         val previous = activePort
         activePort = port
         val ok =
             // A server YouTube serves resolves in under 10 s; through refused ones the
             // extractor tries client after client for 30 s, so stop well before.
-            withTimeoutOrNull(18_000) {
+            withTimeoutOrNull(if (warm) 18_000L else 35_000L) {
                 InnerTubeXPlayer.clearStreamClientFailures()
                 // First start behind the filter: the visitor id YouTube needs
                 // could not be fetched yet; get it through this server.
@@ -492,6 +501,7 @@ object Unblocker {
                 }
             } ?: false.also { Diag.log("  port $port: timed out") }
         Diag.log("  port $port plays=$ok")
+        warm = true
         if (!ok) activePort = previous
         return ok
     }
